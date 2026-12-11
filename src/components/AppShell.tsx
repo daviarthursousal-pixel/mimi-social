@@ -56,11 +56,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const shellRef = useRef<HTMLDivElement>(null);
   const appearanceRef = useRef<HTMLDivElement>(null);
+  const compactAppearanceRef = useRef<HTMLDivElement>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [recommended, setRecommended] = useState<RecommendedProfile[]>([]);
   const [trending, setTrending] = useState<TrendingTag[]>([]);
   const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [compactAppearanceOpen, setCompactAppearanceOpen] = useState(false);
 
   useSpatialTilt(shellRef, [recommended.length, trending.length, profile?.id]);
 
@@ -79,18 +81,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [loadDiscovery, profile?.id]);
 
   useEffect(() => {
-    if (!appearanceOpen) return;
+    if (!appearanceOpen && !compactAppearanceOpen) return;
     function handleOutside(e: MouseEvent) {
+      const target = e.target as Node;
       if (
+        appearanceOpen &&
         appearanceRef.current &&
-        !appearanceRef.current.contains(e.target as Node)
+        !appearanceRef.current.contains(target)
       ) {
         setAppearanceOpen(false);
       }
+      if (
+        compactAppearanceOpen &&
+        compactAppearanceRef.current &&
+        !compactAppearanceRef.current.contains(target)
+      ) {
+        setCompactAppearanceOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setAppearanceOpen(false);
+        setCompactAppearanceOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [appearanceOpen]);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [appearanceOpen, compactAppearanceOpen]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -149,6 +170,158 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const profileHref = profile ? `/u/${profile.handle}` : "/perfil";
   const presets =
     theme === "dark" ? DARK_GRADIENT_PRESETS : LIGHT_GRADIENT_PRESETS;
+
+  function renderAppearancePopover(extraClass = "") {
+    return (
+      <div
+        className={`appearance-popover ${extraClass}`}
+        role="dialog"
+        aria-label="Aparência e degradê"
+      >
+        <div className="appearance-head">
+          <strong>Aparência</strong>
+          <div className="theme-seg">
+            <button
+              type="button"
+              className={theme === "light" ? "active" : ""}
+              onClick={() => setThemeMode("light")}
+            >
+              <SunIcon size={13} /> Claro
+            </button>
+            <button
+              type="button"
+              className={theme === "dark" ? "active" : ""}
+              onClick={() => setThemeMode("dark")}
+            >
+              <MoonIcon size={13} /> Escuro
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className={`compact-mode-card ${compactMode ? "active" : ""}`}
+          aria-pressed={compactMode}
+          onClick={toggleCompactMode}
+        >
+          <span className="compact-mode-lead">
+            <span className="compact-mode-badge">
+              <CompactLayoutIcon size={15} />
+            </span>
+            <span className="compact-mode-copy">
+              <strong>Modo compacto</strong>
+              <span>Estilo X, limpo e sem 3D</span>
+            </span>
+          </span>
+          <span
+            className={`compact-switch ${compactMode ? "active" : ""}`}
+            aria-hidden="true"
+          >
+            <span className="compact-switch-thumb" />
+          </span>
+        </button>
+
+        <div className="appearance-label">Degradês prontos</div>
+        <div className="preset-grid">
+          {presets.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={`preset-chip ${
+                gradient.id === preset.id ? "active" : ""
+              }`}
+              onClick={() => updateGradient(preset)}
+              title={preset.label}
+            >
+              <span
+                className="preset-swatch"
+                style={{
+                  background: `linear-gradient(${preset.angle}deg, ${preset.grad1}, ${preset.grad2}, ${preset.grad3})`,
+                }}
+              />
+              <span>{preset.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="appearance-label">Personalizar cores e ângulo</div>
+        <div className="color-pickers-row">
+          <label className="color-pill">
+            <span>Cor 1</span>
+            <input
+              type="color"
+              value={gradient.grad1}
+              onChange={(e) =>
+                updateGradient({
+                  ...gradient,
+                  id: "personalizado",
+                  label: "Personalizado",
+                  grad1: e.target.value,
+                })
+              }
+            />
+          </label>
+          <label className="color-pill">
+            <span>Cor 2</span>
+            <input
+              type="color"
+              value={gradient.grad2}
+              onChange={(e) =>
+                updateGradient({
+                  ...gradient,
+                  id: "personalizado",
+                  label: "Personalizado",
+                  grad2: e.target.value,
+                })
+              }
+            />
+          </label>
+          <label className="color-pill">
+            <span>Cor 3</span>
+            <input
+              type="color"
+              value={gradient.grad3}
+              onChange={(e) =>
+                updateGradient({
+                  ...gradient,
+                  id: "personalizado",
+                  label: "Personalizado",
+                  grad3: e.target.value,
+                })
+              }
+            />
+          </label>
+        </div>
+
+        <div className="angle-row">
+          <span>Ângulo ({gradient.angle}°)</span>
+          <input
+            type="range"
+            min={0}
+            max={360}
+            value={gradient.angle}
+            onChange={(e) =>
+              updateGradient({
+                ...gradient,
+                id: "personalizado",
+                label: "Personalizado",
+                angle: Number(e.target.value),
+              })
+            }
+          />
+        </div>
+
+        <button
+          type="button"
+          className="soft-btn"
+          style={{ width: "100%", fontSize: 11, padding: "6px 10px" }}
+          onClick={resetGradient}
+        >
+          Restaurar padrão
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="app" ref={shellRef}>
@@ -246,157 +419,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <PaletteIcon size={17} />
                 </button>
 
-                {appearanceOpen && (
-                  <div
-                    className="appearance-popover"
-                    role="dialog"
-                    aria-label="Aparência e degradê"
-                  >
-                    <div className="appearance-head">
-                      <strong>Aparência</strong>
-                      <div className="theme-seg">
-                        <button
-                          type="button"
-                          className={theme === "light" ? "active" : ""}
-                          onClick={() => setThemeMode("light")}
-                        >
-                          <SunIcon size={13} /> Claro
-                        </button>
-                        <button
-                          type="button"
-                          className={theme === "dark" ? "active" : ""}
-                          onClick={() => setThemeMode("dark")}
-                        >
-                          <MoonIcon size={13} /> Escuro
-                        </button>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      className={`compact-mode-card ${compactMode ? "active" : ""}`}
-                      aria-pressed={compactMode}
-                      onClick={toggleCompactMode}
-                    >
-                      <span className="compact-mode-lead">
-                        <span className="compact-mode-badge">
-                          <CompactLayoutIcon size={15} />
-                        </span>
-                        <span className="compact-mode-copy">
-                          <strong>Modo compacto</strong>
-                          <span>Layout estilo X, limpo e sem 3D</span>
-                        </span>
-                      </span>
-                      <span
-                        className={`compact-switch ${compactMode ? "active" : ""}`}
-                        aria-hidden="true"
-                      >
-                        <span className="compact-switch-thumb" />
-                      </span>
-                    </button>
-
-                    <div className="appearance-label">Degradês prontos</div>
-                    <div className="preset-grid">
-                      {presets.map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          className={`preset-chip ${
-                            gradient.id === preset.id ? "active" : ""
-                          }`}
-                          onClick={() => updateGradient(preset)}
-                          title={preset.label}
-                        >
-                          <span
-                            className="preset-swatch"
-                            style={{
-                              background: `linear-gradient(${preset.angle}deg, ${preset.grad1}, ${preset.grad2}, ${preset.grad3})`,
-                            }}
-                          />
-                          <span>{preset.label}</span>
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="appearance-label">
-                      Personalizar cores e ângulo
-                    </div>
-                    <div className="color-pickers-row">
-                      <label className="color-pill">
-                        <span>Cor 1</span>
-                        <input
-                          type="color"
-                          value={gradient.grad1}
-                          onChange={(e) =>
-                            updateGradient({
-                              ...gradient,
-                              id: "personalizado",
-                              label: "Personalizado",
-                              grad1: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="color-pill">
-                        <span>Cor 2</span>
-                        <input
-                          type="color"
-                          value={gradient.grad2}
-                          onChange={(e) =>
-                            updateGradient({
-                              ...gradient,
-                              id: "personalizado",
-                              label: "Personalizado",
-                              grad2: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="color-pill">
-                        <span>Cor 3</span>
-                        <input
-                          type="color"
-                          value={gradient.grad3}
-                          onChange={(e) =>
-                            updateGradient({
-                              ...gradient,
-                              id: "personalizado",
-                              label: "Personalizado",
-                              grad3: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                    </div>
-
-                    <div className="angle-row">
-                      <span>Ângulo ({gradient.angle}°)</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={360}
-                        value={gradient.angle}
-                        onChange={(e) =>
-                          updateGradient({
-                            ...gradient,
-                            id: "personalizado",
-                            label: "Personalizado",
-                            angle: Number(e.target.value),
-                          })
-                        }
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      className="soft-btn"
-                      style={{ width: "100%", fontSize: 11, padding: "6px 10px" }}
-                      onClick={resetGradient}
-                    >
-                      Restaurar padrão
-                    </button>
-                  </div>
-                )}
+                {appearanceOpen && renderAppearancePopover()}
               </div>
 
               <button
@@ -439,8 +462,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="layout">
         <aside className="left-col">
-          <div className="card-slot side-note-slot">
+          <div className="card-slot left-nav-slot">
             <div className="side-card spatial-card">
+              <div className="compact-brand-row">
+                <Link className="brand" href="/">
+                  <span className="brand-mark">
+                    <RibbonBowIcon size={20} />
+                  </span>
+                  mimi
+                </Link>
+              </div>
               {profile ? (
                 <Link href={profileHref} className="tiny-profile">
                   <img
@@ -594,6 +625,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </button>
                 )}
               </nav>
+
+              <div className="compact-rail-extras" ref={compactAppearanceRef}>
+                <button
+                  type="button"
+                  className="nav-item"
+                  onClick={toggleTheme}
+                >
+                  <span className="nav-icon">
+                    {theme === "dark" ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+                  </span>
+                  {theme === "dark" ? "Tema claro" : "Tema escuro"}
+                </button>
+
+                <div className="compact-appearance-wrap">
+                  <button
+                    type="button"
+                    className={`nav-item ${compactAppearanceOpen ? "active" : ""}`}
+                    aria-expanded={compactAppearanceOpen}
+                    onClick={() => setCompactAppearanceOpen((v) => !v)}
+                  >
+                    <span className="nav-icon">
+                      <PaletteIcon size={16} />
+                    </span>
+                    Aparência
+                  </button>
+                  {compactAppearanceOpen &&
+                    renderAppearancePopover("compact-appearance-popover")}
+                </div>
+
+                <button
+                  type="button"
+                  className="nav-item"
+                  onClick={toggleCompactMode}
+                >
+                  <span className="nav-icon">
+                    <CompactLayoutIcon size={16} />
+                  </span>
+                  Modo completo
+                </button>
+
+                <button
+                  type="button"
+                  className="primary-btn compact-post-cta inline-icon-text"
+                  onClick={handleFocusComposer}
+                >
+                  <SparkleIcon size={15} /> Postar
+                </button>
+              </div>
             </div>
           </div>
 
@@ -619,7 +698,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
 
         <aside className="right-col">
-          <div className="card-slot side-note-slot">
+          <form className="search compact-right-search" onSubmit={handleSearchSubmit}>
+            <span className="search-icon" aria-hidden="true">
+              <SearchIcon size={16} />
+            </span>
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar no mimi..."
+              aria-label="Buscar no mimi"
+            />
+          </form>
+
+          <div className="card-slot">
             <div className="side-card spatial-card">
               <h3 className="right-title inline-icon-text">
                 Pessoas que você pode gostar <FlowerIcon size={16} />
@@ -683,7 +775,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="card-slot side-note-slot">
+          <div className="card-slot">
             <div className="side-card spatial-card">
               <h3 className="right-title inline-icon-text">
                 Tags fofinhas <SparkleIcon size={15} />

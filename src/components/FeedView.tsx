@@ -94,36 +94,38 @@ export function FeedView() {
         </div>
       </div>
 
-      <Composer onPublished={() => loadInitial(tab)} />
+      <div className="feed-top-stack">
+        <Composer onPublished={() => loadInitial(tab)} />
 
-      <div className="feed-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "forYou"}
-          className={`feed-tab ${tab === "forYou" ? "active" : ""}`}
-          onClick={() => setTab("forYou")}
-        >
-          Para você
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "following"}
-          className={`feed-tab ${tab === "following" ? "active" : ""}`}
-          onClick={() => setTab("following")}
-        >
-          Seguindo
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "latest"}
-          className={`feed-tab ${tab === "latest" ? "active" : ""}`}
-          onClick={() => setTab("latest")}
-        >
-          Recentes
-        </button>
+        <div className="feed-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "forYou"}
+            className={`feed-tab ${tab === "forYou" ? "active" : ""}`}
+            onClick={() => setTab("forYou")}
+          >
+            Para você
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "following"}
+            className={`feed-tab ${tab === "following" ? "active" : ""}`}
+            onClick={() => setTab("following")}
+          >
+            Seguindo
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "latest"}
+            className={`feed-tab ${tab === "latest" ? "active" : ""}`}
+            onClick={() => setTab("latest")}
+          >
+            Recentes
+          </button>
+        </div>
       </div>
 
       <div ref={feedRef}>
