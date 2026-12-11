@@ -41,7 +41,7 @@ export async function fetchConversations(
     )
     .or(`sender_id.eq.${viewerId},recipient_id.eq.${viewerId}`)
     .order("created_at", { ascending: false })
-    .limit(300);
+    .limit(1000);
 
   if (error && isMissingDmMediaColumnError(error)) {
     const fallback = await supabase
@@ -49,7 +49,7 @@ export async function fetchConversations(
       .select("id, sender_id, recipient_id, content, read_at, created_at")
       .or(`sender_id.eq.${viewerId},recipient_id.eq.${viewerId}`)
       .order("created_at", { ascending: false })
-      .limit(300);
+      .limit(1000);
     data = (fallback.data ?? []).map((row) => ({
       ...row,
       media_url: null,
@@ -128,8 +128,8 @@ export async function fetchThreadMessages(
     .or(
       `and(sender_id.eq.${viewerId},recipient_id.eq.${partnerId}),and(sender_id.eq.${partnerId},recipient_id.eq.${viewerId})`
     )
-    .order("created_at", { ascending: true })
-    .limit(200);
+    .order("created_at", { ascending: false })
+    .limit(500);
 
   if (error && isMissingDmMediaColumnError(error)) {
     const fallback = await supabase
@@ -138,8 +138,8 @@ export async function fetchThreadMessages(
       .or(
         `and(sender_id.eq.${viewerId},recipient_id.eq.${partnerId}),and(sender_id.eq.${partnerId},recipient_id.eq.${viewerId})`
       )
-      .order("created_at", { ascending: true })
-      .limit(200);
+      .order("created_at", { ascending: false })
+      .limit(500);
     data = (fallback.data ?? []).map((row) => ({
       ...row,
       media_url: null,
@@ -156,7 +156,7 @@ export async function fetchThreadMessages(
   }
 
   return {
-    messages: (data ?? []) as DirectMessageView[],
+    messages: ((data ?? []) as DirectMessageView[]).reverse(),
     missingSchema: false,
   };
 }

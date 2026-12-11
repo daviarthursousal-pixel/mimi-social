@@ -55,7 +55,7 @@ export function MessagesView() {
   } = useMimi();
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const threadEndRef = useRef<HTMLDivElement>(null);
+  const messagesListRef = useRef<HTMLDivElement>(null);
   const dmInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -219,9 +219,11 @@ export function MessagesView() {
     };
   }, [peopleQuery, profile, supabase]);
 
-  // Scroll to bottom when messages change
+  // Scroll only inside the messages container when thread or message count changes
   useEffect(() => {
-    threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = messagesListRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
   }, [messages.length, activePartner?.id]);
 
   // Realtime updates for incoming and sent direct messages
@@ -629,7 +631,7 @@ export function MessagesView() {
                     </Link>
                   </header>
 
-                  <div className="dm-messages">
+                  <div className="dm-messages" ref={messagesListRef}>
                     {loadingThread ? (
                       <div className="dm-empty-thread">
                         Carregando mensagens...
@@ -695,7 +697,6 @@ export function MessagesView() {
                         );
                       })
                     )}
-                    <div ref={threadEndRef} />
                   </div>
 
                   {attachment && (
