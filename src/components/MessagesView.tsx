@@ -22,11 +22,14 @@ import {
 } from "@/lib/dm-data";
 import { uploadDmMediaFile } from "@/lib/storage";
 import { useMimi } from "@/components/MimiContext";
+import { useCall } from "@/components/CallContext";
 import { EmojiKaomojiPicker } from "@/components/EmojiKaomojiPicker";
 import { useSpatialTilt } from "@/components/SpatialScene";
 import {
   EnvelopeIcon,
   ImageIcon,
+  PhoneIcon,
+  ScreenShareIcon,
   SmileIcon,
   VideoIcon,
 } from "@/components/MimiIcons";
@@ -53,6 +56,7 @@ export function MessagesView() {
     refreshUnreadDmCount,
     showToast,
   } = useMimi();
+  const { status: callStatus, startCall } = useCall();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const messagesListRef = useRef<HTMLDivElement>(null);
@@ -629,6 +633,38 @@ export function MessagesView() {
                         <span>@{activePartner.handle}</span>
                       </div>
                     </Link>
+                    <div className="dm-call-actions">
+                      <button
+                        type="button"
+                        className="dm-call-btn"
+                        disabled={callStatus !== "idle"}
+                        title="Chamada de voz"
+                        aria-label="Iniciar chamada de voz"
+                        onClick={() => void startCall(activePartner, "audio")}
+                      >
+                        <PhoneIcon size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="dm-call-btn"
+                        disabled={callStatus !== "idle"}
+                        title="Chamada de vídeo"
+                        aria-label="Iniciar chamada de vídeo"
+                        onClick={() => void startCall(activePartner, "video")}
+                      >
+                        <VideoIcon size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="dm-call-btn"
+                        disabled={callStatus !== "idle"}
+                        title="Compartilhar tela em chamada"
+                        aria-label="Compartilhar tela em chamada"
+                        onClick={() => void startCall(activePartner, "screen")}
+                      >
+                        <ScreenShareIcon size={16} />
+                      </button>
+                    </div>
                   </header>
 
                   <div className="dm-messages" ref={messagesListRef}>

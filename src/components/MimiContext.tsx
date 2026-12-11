@@ -12,6 +12,7 @@ import React, {
 import { createClient, hasSupabaseEnv } from "@/lib/supabase/client";
 import type { DraftView, Profile } from "@/types/database";
 import { AuthModal, OnboardingModal } from "@/components/AuthModal";
+import { CallProvider } from "@/components/CallContext";
 
 export type ThemeMode = "light" | "dark";
 
@@ -472,7 +473,7 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
         resetGradient,
       }}
     >
-      {children}
+      <CallProvider>{children}</CallProvider>
 
       {authModalOpen && (
         <AuthModal

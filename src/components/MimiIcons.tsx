@@ -526,3 +526,144 @@ export function SmileIcon({ size = 16, className = "" }: IconProps) {
     </svg>
   );
 }
+
+export function PhoneIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M6.4 4.2h3.1l1.4 3.8-1.9 1.6a12.5 12.5 0 0 0 5.4 5.4l1.6-1.9 3.8 1.4v3.1a1.8 1.8 0 0 1-1.9 1.8C10.5 19.1 4.9 13.5 4.6 6.1a1.8 1.8 0 0 1 1.8-1.9Z"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function PhoneOffIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M3.6 15.2c4.9-3.9 11.9-3.9 16.8 0l1.1-2.5a1.6 1.6 0 0 0-.5-1.9c-5.4-4-12.6-4-18 0a1.6 1.6 0 0 0-.5 1.9l1.1 2.5Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+export function MicIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="9"
+        y="3.5"
+        width="6"
+        height="10.5"
+        rx="3"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M6 11.2a6 6 0 0 0 12 0M12 17.2v3.3M9 20.5h6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function MicOffIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M9 9.5V11a3 3 0 0 0 5.1 2.1M15 9.8V6.5a3 3 0 0 0-5.4-1.8M6 11.2a6 6 0 0 0 9.6 4.8M12 17.2v3.3M9 20.5h6M4 4l16 16"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function VideoOffIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M15.8 10.3 20.6 7.7v8.6l-4.8-2.6M9.5 6.2h3.7a2.6 2.6 0 0 1 2.6 2.6v3.7M14.2 17.8H5.8a2.6 2.6 0 0 1-2.6-2.6V8.8c0-.8.3-1.5.9-2M4 4l16 16"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function ScreenShareIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="3.2"
+        y="4.5"
+        width="17.6"
+        height="12.2"
+        rx="2.4"
+        fill="#f3ebff"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M8.5 19.5h7M12 16.7v2.8M12 13.4V8.5m0 0-2.4 2.3M12 8.5l2.4 2.3"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
