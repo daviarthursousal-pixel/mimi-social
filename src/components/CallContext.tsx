@@ -813,10 +813,16 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           err instanceof TypeError ||
           (err instanceof DOMException && err.name === "OverconstrainedError")
         ) {
-          displayStream = await navigator.mediaDevices.getDisplayMedia({
-            video: true,
-            audio: false,
-          });
+          try {
+            displayStream = await navigator.mediaDevices.getDisplayMedia({
+              video: true,
+              audio: false,
+            });
+          } catch {
+            displayStream = await navigator.mediaDevices.getDisplayMedia({
+              video: true,
+            });
+          }
         } else {
           throw err;
         }
@@ -1496,6 +1502,43 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     stopScreenShareInternal,
   ]);
 
+  const handleMobileNativeScreenRetry = useCallback(async () => {
+    const target = pendingShareTarget;
+    try {
+      const displayStream = await requestCleanScreenStream();
+      setMobileShareOpen(false);
+      setPendingShareTarget(null);
+
+      if (target && statusRef.current === "idle") {
+        const { stream } = await acquireUserMedia("audio", "user");
+        await launchCallWithStreams(target, "screen", stream, displayStream, "user");
+      } else if (statusRef.current !== "idle") {
+        await applyScreenStream(displayStream);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      if (
+        err instanceof Error &&
+        err.message === "NATIVE_DISPLAY_UNAVAILABLE"
+      ) {
+        showToast(
+          "Este navegador mobile bloqueia captura nativa de outros apps (API getDisplayMedia ausente no Android). Use câmera traseira ou print abaixo."
+        );
+        return;
+      }
+      showToast(describeMediaError(err));
+    }
+  }, [
+    acquireUserMedia,
+    applyScreenStream,
+    launchCallWithStreams,
+    pendingShareTarget,
+    requestCleanScreenStream,
+    showToast,
+  ]);
+
   const handleMobileShareImagePick = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -1948,9 +1991,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 className="primary-btn inline-icon-text"
-                onClick={() => mobileShareFileRef.current?.click()}
+                onClick={() => void handleMobileNativeScreenRetry()}
               >
-                <ImageIcon size={16} /> Transmitir print / imagem na tela
+                <ScreenShareIcon size={16} /> Compartilhar tela (captura nativa)
               </button>
               <button
                 type="button"
@@ -1958,6 +2001,13 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                 onClick={() => void handleMobileRearCameraShare()}
               >
                 <FlipCameraIcon size={16} /> Mostrar com câmera traseira
+              </button>
+              <button
+                type="button"
+                className="soft-btn inline-icon-text"
+                onClick={() => mobileShareFileRef.current?.click()}
+              >
+                <ImageIcon size={16} /> Transmitir print / imagem na tela
               </button>
               <button
                 type="button"
