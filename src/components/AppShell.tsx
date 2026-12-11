@@ -713,8 +713,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link href="/sobre">Sobre</Link> ·{" "}
             <Link href="/diretrizes">Diretrizes</Link> ·{" "}
             <Link href="/privacidade">Privacidade</Link> ·{" "}
-            <Link href="/termos">Termos</Link> ·{" "}
-            <Link href="/docs">API</Link>
+            <Link href="/termos">Termos</Link>
             <br />© {new Date().getFullYear()} mimi — um lugar para florescer{" "}
             <FlowerIcon size={12} />
           </div>
