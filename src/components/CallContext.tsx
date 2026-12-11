@@ -41,6 +41,13 @@ interface PeerMediaState {
   screenSharing: boolean;
 }
 
+interface ExtendedDisplayMediaOptions extends DisplayMediaStreamOptions {
+  selfBrowserSurface?: "include" | "exclude";
+  systemAudio?: "include" | "exclude";
+  suppressLocalAudioPlayback?: boolean;
+  surfaceSwitching?: "include" | "exclude";
+}
+
 interface CallContextValue {
   status: CallStatus;
   mode: CallMode;
@@ -133,6 +140,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const ringTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const invitePulseRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const disconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keepaliveAudioCtxRef = useRef<AudioContext | null>(null);
   const stopScreenShareRef = useRef<() => Promise<void>>(async () => {});
 
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
@@ -189,6 +198,20 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (invitePulseRef.current) {
       clearInterval(invitePulseRef.current);
       invitePulseRef.current = null;
+    }
+    if (disconnectTimerRef.current) {
+      clearTimeout(disconnectTimerRef.current);
+      disconnectTimerRef.current = null;
+    }
+    if (keepaliveAudioCtxRef.current) {
+      void keepaliveAudioCtxRef.current.close().catch(() => {});
+      keepaliveAudioCtxRef.current = null;
+    }
+    if (
+      typeof document !== "undefined" &&
+      document.pictureInPictureElement
+    ) {
+      void document.exitPictureInPicture().catch(() => {});
     }
 
     if (pcRef.current) {
@@ -309,6 +332,112 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     await toggleStageFullscreen();
   }, [toggleStageFullscreen]);
 
+  // Prevent background tab throttling & warn before unloading same tab during an active call
+  useEffect(() => {
+    if (status === "idle") return;
+
+    if (typeof window !== "undefined") {
+      if (!keepaliveAudioCtxRef.current && typeof AudioContext !== "undefined") {
+        try {
+          const ctx = new AudioContext();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          gain.gain.value = 0.0001;
+          osc.frequency.value = 200;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          keepaliveAudioCtxRef.current = ctx;
+        } catch {
+          // Ignore if AudioContext cannot start
+        }
+      }
+
+      const handleVisibility = () => {
+        const ctx = keepaliveAudioCtxRef.current;
+        if (ctx && ctx.state === "suspended") {
+          void ctx.resume().catch(() => {});
+        }
+        syncVideoElements();
+      };
+
+      const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+        e.preventDefault();
+        e.returnValue = "";
+      };
+
+      document.addEventListener("visibilitychange", handleVisibility);
+      window.addEventListener("beforeunload", handleBeforeUnload);
+
+      return () => {
+        document.removeEventListener("visibilitychange", handleVisibility);
+        window.removeEventListener("beforeunload", handleBeforeUnload);
+      };
+    }
+  }, [status, syncVideoElements]);
+
+  const togglePictureInPicture = useCallback(async () => {
+    if (typeof document === "undefined") return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        return;
+      }
+      const remoteVid = remoteVideoRef.current;
+      const localVid = localVideoRef.current;
+      const candidate =
+        (remoteHasVideo || peerState.camEnabled || peerState.screenSharing) &&
+        remoteVid?.srcObject
+          ? remoteVid
+          : (camEnabled || screenSharing) && localVid?.srcObject
+          ? localVid
+          : null;
+
+      if (!candidate || typeof candidate.requestPictureInPicture !== "function") {
+        setMinimized(true);
+        showToast(
+          "Chamada minimizada em segundo plano (PiP de vídeo disponível quando câmera ou tela estiverem ativas)."
+        );
+        return;
+      }
+      await candidate.requestPictureInPicture();
+    } catch {
+      setMinimized(true);
+    }
+  }, [
+    camEnabled,
+    peerState.camEnabled,
+    peerState.screenSharing,
+    remoteHasVideo,
+    screenSharing,
+    showToast,
+  ]);
+
+  useEffect(() => {
+    if (status !== "active" || typeof navigator === "undefined") return;
+    if (!("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.setActionHandler(
+        "enterpictureinpicture" as MediaSessionAction,
+        () => {
+          void togglePictureInPicture();
+        }
+      );
+      return () => {
+        try {
+          navigator.mediaSession.setActionHandler(
+            "enterpictureinpicture" as MediaSessionAction,
+            null
+          );
+        } catch {
+          // Ignore unsupported cleanup
+        }
+      };
+    } catch {
+      // Ignore if browser does not support enterpictureinpicture action
+    }
+  }, [status, togglePictureInPicture]);
+
   useEffect(() => {
     return () => {
       cleanupCall();
@@ -398,11 +527,44 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === "connected") {
+          if (disconnectTimerRef.current) {
+            clearTimeout(disconnectTimerRef.current);
+            disconnectTimerRef.current = null;
+          }
           setStatus("active");
-        } else if (
-          pc.connectionState === "failed" ||
-          pc.connectionState === "closed"
-        ) {
+        } else if (pc.connectionState === "disconnected") {
+          if (!disconnectTimerRef.current) {
+            disconnectTimerRef.current = setTimeout(() => {
+              disconnectTimerRef.current = null;
+              if (
+                pcRef.current === pc &&
+                (pc.connectionState === "disconnected" ||
+                  pc.connectionState === "failed")
+              ) {
+                if (typeof pc.restartIce === "function") {
+                  pc.restartIce();
+                }
+              }
+            }, 3000);
+          }
+        } else if (pc.connectionState === "failed") {
+          if (typeof pc.restartIce === "function") {
+            pc.restartIce();
+          }
+          if (!disconnectTimerRef.current) {
+            disconnectTimerRef.current = setTimeout(() => {
+              disconnectTimerRef.current = null;
+              if (
+                pcRef.current === pc &&
+                pc.connectionState === "failed" &&
+                statusRef.current !== "idle"
+              ) {
+                showToast("Conexão da chamada encerrada.");
+                cleanupCall();
+              }
+            }, 10000);
+          }
+        } else if (pc.connectionState === "closed") {
           if (statusRef.current !== "idle") {
             showToast("Conexão da chamada encerrada.");
             cleanupCall();
@@ -601,22 +763,50 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     [supabase]
   );
 
+  const requestCleanScreenStream = useCallback(async (): Promise<MediaStream> => {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      throw new Error("Este navegador não suporta compartilhamento de tela.");
+    }
+    const displayOptions: ExtendedDisplayMediaOptions = {
+      video: true,
+      audio: false,
+      selfBrowserSurface: "exclude",
+      systemAudio: "exclude",
+      suppressLocalAudioPlayback: true,
+      surfaceSwitching: "include",
+    };
+    const displayStream = await navigator.mediaDevices.getDisplayMedia(
+      displayOptions
+    );
+    // Guarantee zero site/system audio tracks are retained or sent
+    displayStream.getAudioTracks().forEach((track) => {
+      track.stop();
+      displayStream.removeTrack(track);
+    });
+    return displayStream;
+  }, []);
+
   const acquireUserMedia = useCallback(
     async (requestedMode: CallMode): Promise<{ stream: MediaStream; actualMode: CallMode }> => {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error("Seu navegador não suporta chamadas de áudio e vídeo.");
       }
+      const audioConstraints: MediaTrackConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      };
       if (requestedMode === "video") {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
+            audio: audioConstraints,
             video: true,
           });
           return { stream, actualMode: "video" };
         } catch (err) {
           if (err instanceof DOMException && err.name === "NotFoundError") {
             const audioOnly = await navigator.mediaDevices.getUserMedia({
-              audio: true,
+              audio: audioConstraints,
               video: false,
             });
             showToast("Câmera não encontrada — iniciando apenas com áudio.");
@@ -626,7 +816,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         }
       }
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: audioConstraints,
         video: false,
       });
       return { stream, actualMode: "audio" };
@@ -648,15 +838,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       try {
         let preAcquiredScreen: MediaStream | null = null;
         if (requestedMode === "screen") {
-          if (!navigator.mediaDevices?.getDisplayMedia) {
-            throw new Error(
-              "Este navegador não suporta compartilhamento de tela."
-            );
-          }
-          preAcquiredScreen = await navigator.mediaDevices.getDisplayMedia({
-            video: true,
-            audio: false,
-          });
+          preAcquiredScreen = await requestCleanScreenStream();
         }
 
         const { stream, actualMode } = await acquireUserMedia(
@@ -733,6 +915,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       createPeerConnection,
       openAuthModal,
       profile,
+      requestCleanScreenStream,
       sendInviteToPartner,
       setupRoomChannel,
       showToast,
@@ -941,6 +1124,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     camEnabled,
     micMuted,
     renegotiate,
+    requestCleanScreenStream,
     screenSharing,
     sendMediaState,
     showToast,
@@ -959,10 +1143,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: false,
-      });
+      const displayStream = await requestCleanScreenStream();
       const screenTrack = displayStream.getVideoTracks()[0];
       if (!screenTrack) {
         displayStream.getTracks().forEach((t) => t.stop());
@@ -1001,6 +1182,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     camEnabled,
     micMuted,
     renegotiate,
+    requestCleanScreenStream,
     screenSharing,
     sendMediaState,
     showToast,
@@ -1111,6 +1293,16 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                   </div>
                 </div>
                 <div className="call-header-btns">
+                  {(showRemoteVideo || showLocalPreview) && (
+                    <button
+                      type="button"
+                      className="soft-btn call-head-btn"
+                      title="Abrir vídeo ou tela em janela flutuante (PiP) para usar outras abas"
+                      onClick={() => void togglePictureInPicture()}
+                    >
+                      PiP
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="soft-btn call-head-btn"
@@ -1137,9 +1329,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                     <button
                       type="button"
                       className="soft-btn call-head-btn"
+                      title="Manter chamada minimizada em segundo plano"
                       onClick={() => setMinimized((v) => !v)}
                     >
-                      {minimized ? "Expandir" : "Minimizar"}
+                      {minimized ? "Expandir" : "Segundo plano"}
                     </button>
                   )}
                 </div>
