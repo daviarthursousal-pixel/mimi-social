@@ -2029,8 +2029,14 @@ a {
 }
 
 @media (max-width: 680px) {
+  .topbar-sticky {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
   .topbar {
-    height: 62px;
+    min-height: 64px;
+    height: auto;
+    padding: 8px 0 6px;
   }
 
   .top-inner {

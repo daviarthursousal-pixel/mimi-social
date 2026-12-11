@@ -50,22 +50,6 @@ interface ExtendedDisplayMediaOptions extends DisplayMediaStreamOptions {
   surfaceSwitching?: "include" | "exclude";
 }
 
-interface MimiAndroidBridge {
-  isAvailable?: () => boolean;
-  startScreenShare?: () => void;
-  stopScreenShare?: () => void;
-  setCallActive?: (active: boolean) => void;
-}
-
-declare global {
-  interface Window {
-    MimiAndroid?: MimiAndroidBridge;
-    __mimiNativeScreenReady?: (port: number, width: number, height: number) => void;
-    __mimiNativeScreenError?: (message: string) => void;
-    __mimiNativeScreenStopped?: () => void;
-  }
-}
-
 interface CallContextValue {
   status: CallStatus;
   mode: CallMode;

@@ -8,11 +8,13 @@ import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -23,6 +25,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
@@ -30,7 +33,14 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import org.json.JSONObject;
 
@@ -39,9 +49,13 @@ import java.util.List;
 
 public class MainActivity extends AppCompatActivity implements MimiScreenShareService.ServiceListener {
     private static final String APP_URL = "https://mimi-social.vercel.app";
+    private static final int LIGHT_BAR_BG = Color.parseColor("#FFF5FA");
+    private static final int DARK_BAR_BG = Color.parseColor("#140D1A");
 
+    private FrameLayout rootContainer;
     private WebView webView;
     private volatile boolean callActive = false;
+    private volatile boolean darkTheme = false;
 
     private ValueCallback<Uri[]> pendingFileCallback;
     private PermissionRequest pendingWebPermissionRequest;
@@ -59,8 +73,29 @@ public class MainActivity extends AppCompatActivity implements MimiScreenShareSe
         MimiScreenShareService.setListener(this);
         registerLaunchers();
 
+        rootContainer = new FrameLayout(this);
+        rootContainer.setBackgroundColor(LIGHT_BAR_BG);
+
         webView = new WebView(this);
-        setContentView(webView);
+        rootContainer.addView(
+                webView,
+                new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                )
+        );
+        setContentView(rootContainer);
+
+        // Ensure Android status bar, display cutout, and bottom nav bar never overlap WebView
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer, (view, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(rootContainer);
+        applySystemBarTheme(false);
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -77,14 +112,6 @@ public class MainActivity extends AppCompatActivity implements MimiScreenShareSe
         settings.setLoadWithOverviewMode(true);
         settings.setSupportZoom(false);
 
-        // Strip WebView token "; wv" so OAuth flows (Google/Discord) work smoothly
-        String defaultUa = settings.getUserAgentString();
-        if (defaultUa != null) {
-            settings.setUserAgentString(
-                    defaultUa.replace("; wv)", ")").replace("Version/4.0 ", "")
-            );
-        }
-
         webView.addJavascriptInterface(new MimiAndroidBridge(), "MimiAndroid");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -93,6 +120,10 @@ public class MainActivity extends AppCompatActivity implements MimiScreenShareSe
                 Uri uri = request.getUrl();
                 if (uri == null) return false;
                 String scheme = uri.getScheme();
+                if ("mimi".equalsIgnoreCase(scheme)) {
+                    handleAuthDeepLink(uri);
+                    return true;
+                }
                 if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, uri));
@@ -101,13 +132,15 @@ public class MainActivity extends AppCompatActivity implements MimiScreenShareSe
                     return true;
                 }
                 String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                // Route OAuth providers through Chrome Custom Tabs instead of WebView
+                if (host.endsWith("google.com") || host.endsWith("discord.com") || host.endsWith("discordapp.com")) {
+                    openInCustomTab(uri);
+                    return true;
+                }
                 boolean keepInApp =
                         host.endsWith("mimi-social.vercel.app")
                                 || host.endsWith(".vercel.app")
-                                || host.endsWith("supabase.co")
-                                || host.endsWith("google.com")
-                                || host.endsWith("discord.com")
-                                || host.endsWith("discordapp.com");
+                                || host.endsWith("supabase.co");
                 if (keepInApp) {
                     return false;
                 }
@@ -195,7 +228,6 @@ public class MainActivity extends AppCompatActivity implements MimiScreenShareSe
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                 } else if (callActive || MimiScreenShareService.isProjecting()) {
-                    // Keep call/screen-share alive in background instead of closing
                     moveTaskToBack(true);
                 } else {
                     setEnabled(false);
@@ -204,10 +236,73 @@ public class MainActivity extends AppCompatActivity implements MimiScreenShareSe
             }
         });
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
-            webView.loadUrl(APP_URL);
+        if (!handleAuthDeepLink(getIntent() != null ? getIntent().getData() : null)) {
+            if (savedInstanceState != null) {
+                webView.restoreState(savedInstanceState);
+            } else {
+                webView.loadUrl(APP_URL);
+            }
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getData() != null) {
+            handleAuthDeepLink(intent.getData());
+        }
+    }
+
+    private boolean handleAuthDeepLink(@Nullable Uri data) {
+        if (data == null || webView == null) return false;
+        if (!"mimi".equalsIgnoreCase(data.getScheme()) || !"auth".equalsIgnoreCase(data.getHost())) {
+            return false;
+        }
+        String query = data.getEncodedQuery();
+        String callbackUrl = query != null && !query.isEmpty()
+                ? APP_URL + "/auth/callback?" + query
+                : APP_URL + "/auth/callback";
+        webView.loadUrl(callbackUrl);
+        return true;
+    }
+
+    private void openInCustomTab(Uri uri) {
+        try {
+            int barColor = darkTheme ? DARK_BAR_BG : LIGHT_BAR_BG;
+            CustomTabColorSchemeParams colorParams = new CustomTabColorSchemeParams.Builder()
+                    .setToolbarColor(barColor)
+                    .setNavigationBarColor(barColor)
+                    .build();
+            CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
+                    .setDefaultColorSchemeParams(colorParams)
+                    .setShowTitle(true)
+                    .build();
+            customTabsIntent.launchUrl(this, uri);
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applySystemBarTheme(boolean isDark) {
+        darkTheme = isDark;
+        int barColor = isDark ? DARK_BAR_BG : LIGHT_BAR_BG;
+        if (rootContainer != null) {
+            rootContainer.setBackgroundColor(barColor);
+        }
+        if (getWindow() != null) {
+            getWindow().setStatusBarColor(barColor);
+            getWindow().setNavigationBarColor(barColor);
+            WindowInsetsControllerCompat controller =
+                    WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+            if (controller != null) {
+                controller.setAppearanceLightStatusBars(!isDark);
+                controller.setAppearanceLightNavigationBars(!isDark);
+            }
         }
     }
 
@@ -353,7 +448,6 @@ public class MainActivity extends AppCompatActivity implements MimiScreenShareSe
     @Override
     protected void onPause() {
         super.onPause();
-        // Keep WebView JS/WebRTC/WebSocket timers running in background during calls or screen share
         if ((callActive || MimiScreenShareService.isProjecting()) && webView != null) {
             webView.resumeTimers();
         }
@@ -391,6 +485,18 @@ public class MainActivity extends AppCompatActivity implements MimiScreenShareSe
         @JavascriptInterface
         public boolean isAvailable() {
             return true;
+        }
+
+        @JavascriptInterface
+        public void openAuthTab(String url) {
+            if (url == null || url.isEmpty()) return;
+            runOnUiThread(() -> openInCustomTab(Uri.parse(url)));
+        }
+
+        @JavascriptInterface
+        public void setTheme(String mode) {
+            boolean isDark = "dark".equalsIgnoreCase(mode);
+            runOnUiThread(() -> applySystemBarTheme(isDark));
         }
 
         @JavascriptInterface

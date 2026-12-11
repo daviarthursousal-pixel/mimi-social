@@ -225,6 +225,9 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty("--bg-grad-2", gradient.grad2);
     root.style.setProperty("--bg-grad-3", gradient.grad3);
     root.style.setProperty("--bg-angle", `${gradient.angle}deg`);
+    if (typeof window !== "undefined") {
+      window.MimiAndroid?.setTheme?.(theme);
+    }
   }, [theme, compactMode, gradient]);
 
   const setCompactMode = useCallback((enabled: boolean) => {

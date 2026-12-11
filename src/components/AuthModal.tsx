@@ -49,16 +49,24 @@ export function AuthForm({
     setBusy(true);
     const safeNext =
       nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/";
-    const redirectTo =
-      safeNext === "/"
-        ? `${window.location.origin}/auth/callback`
-        : `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-            safeNext
-          )}`;
+    const inAndroidApp =
+      typeof window !== "undefined" &&
+      Boolean(window.MimiAndroid?.openAuthTab);
+
+    const callbackParams = new URLSearchParams();
+    if (safeNext !== "/") callbackParams.set("next", safeNext);
+    if (inAndroidApp) callbackParams.set("app_redirect", "1");
+    const callbackQs = callbackParams.toString();
+    const redirectTo = callbackQs
+      ? `${window.location.origin}/auth/callback?${callbackQs}`
+      : `${window.location.origin}/auth/callback`;
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo },
+      options: {
+        redirectTo,
+        ...(inAndroidApp ? { skipBrowserRedirect: true } : {}),
+      },
     });
 
     if (error) {
@@ -68,7 +76,21 @@ export function AuthForm({
     }
 
     if (data?.url) {
-      window.location.assign(data.url);
+      if (inAndroidApp && window.MimiAndroid?.openAuthTab) {
+        window.MimiAndroid.openAuthTab(data.url);
+        const onResume = () => {
+          if (document.visibilityState === "visible") {
+            setBusy(false);
+            document.removeEventListener("visibilitychange", onResume);
+          }
+        };
+        document.addEventListener("visibilitychange", onResume);
+        setTimeout(() => setBusy(false), 6000);
+      } else {
+        window.location.assign(data.url);
+      }
+    } else {
+      setBusy(false);
     }
   }
 
