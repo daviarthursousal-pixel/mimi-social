@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.MimiSocial" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#FFF5FA</item>
+        <item name="android:navigationBarColor">#FFF5FA</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

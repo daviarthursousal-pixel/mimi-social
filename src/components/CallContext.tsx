@@ -50,6 +50,22 @@ interface ExtendedDisplayMediaOptions extends DisplayMediaStreamOptions {
   surfaceSwitching?: "include" | "exclude";
 }
 
+interface MimiAndroidBridge {
+  isAvailable?: () => boolean;
+  startScreenShare?: () => void;
+  stopScreenShare?: () => void;
+  setCallActive?: (active: boolean) => void;
+}
+
+declare global {
+  interface Window {
+    MimiAndroid?: MimiAndroidBridge;
+    __mimiNativeScreenReady?: (port: number, width: number, height: number) => void;
+    __mimiNativeScreenError?: (message: string) => void;
+    __mimiNativeScreenStopped?: () => void;
+  }
+}
+
 interface CallContextValue {
   status: CallStatus;
   mode: CallMode;
@@ -149,6 +165,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const disconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const canvasKeepaliveRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const keepaliveAudioCtxRef = useRef<AudioContext | null>(null);
+  const nativeScreenWsRef = useRef<WebSocket | null>(null);
   const stopScreenShareRef = useRef<() => Promise<void>>(async () => {});
   const mobileShareFileRef = useRef<HTMLInputElement>(null);
 
@@ -160,6 +177,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     statusRef.current = status;
+    if (typeof window !== "undefined") {
+      window.MimiAndroid?.setCallActive?.(status !== "idle");
+    }
   }, [status]);
 
   // Call duration timer
@@ -214,6 +234,19 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (canvasKeepaliveRef.current) {
       clearInterval(canvasKeepaliveRef.current);
       canvasKeepaliveRef.current = null;
+    }
+    if (nativeScreenWsRef.current) {
+      try {
+        nativeScreenWsRef.current.close();
+      } catch {
+        // Ignore close error
+      }
+      nativeScreenWsRef.current = null;
+    }
+    if (typeof window !== "undefined") {
+      delete window.__mimiNativeScreenStopped;
+      window.MimiAndroid?.stopScreenShare?.();
+      window.MimiAndroid?.setCallActive?.(false);
     }
     if (keepaliveAudioCtxRef.current) {
       void keepaliveAudioCtxRef.current.close().catch(() => {});
@@ -779,6 +812,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   );
 
   const hasNativeDisplayMedia = useCallback((): boolean => {
+    if (typeof window !== "undefined" && window.MimiAndroid?.isAvailable?.()) {
+      return true;
+    }
     if (typeof navigator === "undefined") return false;
     const legacyNav = navigator as Navigator & {
       getDisplayMedia?: (options?: DisplayMediaStreamOptions) => Promise<MediaStream>;
@@ -789,7 +825,117 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const requestAndroidBridgeScreenStream = useCallback(async (): Promise<MediaStream> => {
+    const bridge = typeof window !== "undefined" ? window.MimiAndroid : undefined;
+    if (!bridge?.startScreenShare) {
+      throw new Error("NATIVE_DISPLAY_UNAVAILABLE");
+    }
+
+    const { port, width, height } = await new Promise<{
+      port: number;
+      width: number;
+      height: number;
+    }>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        delete window.__mimiNativeScreenReady;
+        delete window.__mimiNativeScreenError;
+        reject(new Error("Tempo esgotado ao aguardar captura de tela nativa."));
+      }, 60000);
+
+      window.__mimiNativeScreenReady = (wsPort, w, h) => {
+        clearTimeout(timeout);
+        delete window.__mimiNativeScreenReady;
+        delete window.__mimiNativeScreenError;
+        resolve({ port: wsPort, width: w, height: h });
+      };
+
+      window.__mimiNativeScreenError = (msg) => {
+        clearTimeout(timeout);
+        delete window.__mimiNativeScreenReady;
+        delete window.__mimiNativeScreenError;
+        reject(new Error(msg || "Captura de tela nativa cancelada."));
+      };
+
+      bridge.startScreenShare?.();
+    });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(240, width || 540);
+    canvas.height = Math.max(240, height || 960);
+    const ctx = canvas.getContext("2d");
+    if (!ctx || typeof canvas.captureStream !== "function") {
+      bridge.stopScreenShare?.();
+      throw new Error("WebView sem suporte a captureStream.");
+    }
+
+    ctx.fillStyle = "#140d1a";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const stream = canvas.captureStream(0);
+    const videoTrack = stream.getVideoTracks()[0] as
+      | (MediaStreamTrack & { requestFrame?: () => void })
+      | undefined;
+    if (!videoTrack) {
+      bridge.stopScreenShare?.();
+      throw new Error("Não foi possível iniciar o fluxo da tela.");
+    }
+
+    window.__mimiNativeScreenStopped = () => {
+      void stopScreenShareRef.current();
+    };
+
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+    ws.binaryType = "blob";
+    nativeScreenWsRef.current = ws;
+
+    let decoding = false;
+    let lastDrawnAt = 0;
+
+    ws.onmessage = async (event) => {
+      if (decoding || !(event.data instanceof Blob)) return;
+      decoding = true;
+      try {
+        const bitmap = await createImageBitmap(event.data);
+        if (
+          bitmap.width > 0 &&
+          bitmap.height > 0 &&
+          (canvas.width !== bitmap.width || canvas.height !== bitmap.height)
+        ) {
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+        }
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        videoTrack.requestFrame?.();
+        lastDrawnAt = Date.now();
+      } catch {
+        // Ignore transient decode failure
+      } finally {
+        decoding = false;
+      }
+    };
+
+    ws.onerror = () => {
+      void stopScreenShareRef.current();
+    };
+
+    if (canvasKeepaliveRef.current) {
+      clearInterval(canvasKeepaliveRef.current);
+    }
+    canvasKeepaliveRef.current = setInterval(() => {
+      if (Date.now() - lastDrawnAt >= 240) {
+        videoTrack.requestFrame?.();
+      }
+    }, 250);
+
+    videoTrack.requestFrame?.();
+    return stream;
+  }, []);
+
   const requestCleanScreenStream = useCallback(async (): Promise<MediaStream> => {
+    if (typeof window !== "undefined" && window.MimiAndroid?.isAvailable?.()) {
+      return await requestAndroidBridgeScreenStream();
+    }
     const legacyNav = navigator as Navigator & {
       getDisplayMedia?: (options?: DisplayMediaStreamOptions) => Promise<MediaStream>;
     };
@@ -842,7 +988,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       displayStream.removeTrack(track);
     });
     return displayStream;
-  }, []);
+  }, [requestAndroidBridgeScreenStream]);
 
   const createImageScreenStream = useCallback(async (file: File): Promise<MediaStream> => {
     const canvas = document.createElement("canvas");
@@ -1204,6 +1350,18 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (canvasKeepaliveRef.current) {
       clearInterval(canvasKeepaliveRef.current);
       canvasKeepaliveRef.current = null;
+    }
+    if (nativeScreenWsRef.current) {
+      try {
+        nativeScreenWsRef.current.close();
+      } catch {
+        // Ignore close error
+      }
+      nativeScreenWsRef.current = null;
+    }
+    if (typeof window !== "undefined") {
+      delete window.__mimiNativeScreenStopped;
+      window.MimiAndroid?.stopScreenShare?.();
     }
     if (screenStreamRef.current) {
       screenStreamRef.current.getTracks().forEach((t) => t.stop());
