@@ -13,6 +13,7 @@ import {
 } from "@/components/MimiContext";
 import { useSpatialTilt } from "@/components/SpatialScene";
 import {
+  BoltIcon,
   BookmarkIcon,
   CloudIcon,
   EnvelopeIcon,
@@ -206,6 +207,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <button
                 type="button"
+                className={`icon-btn ${fastMode ? "active" : ""}`}
+                title={
+                  fastMode
+                    ? "Desativar modo rápido (voltar animações 3D)"
+                    : "Ativar modo rápido (sem animações 3D)"
+                }
+                aria-label="Alternar modo rápido"
+                aria-pressed={fastMode}
+                onClick={toggleFastMode}
+              >
+                <BoltIcon size={17} />
+              </button>
+
+              <button
+                type="button"
                 className="icon-btn"
                 title={
                   theme === "dark"
@@ -258,15 +274,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                     <button
                       type="button"
-                      className={`fast-mode-row ${fastMode ? "active" : ""}`}
+                      className={`fast-mode-card ${fastMode ? "active" : ""}`}
+                      aria-pressed={fastMode}
                       onClick={toggleFastMode}
                     >
-                      <div>
-                        <strong>Modo rápido</strong>
-                        <span>Desativa animações 3D e efeitos pesados</span>
-                      </div>
-                      <span className="fast-mode-pill">
-                        {fastMode ? "Ativo" : "Desligado"}
+                      <span className="fast-mode-lead">
+                        <span className="fast-mode-badge">
+                          <BoltIcon size={15} />
+                        </span>
+                        <span className="fast-mode-copy">
+                          <strong>Modo rápido</strong>
+                          <span>Sem 3D, brilho e partículas</span>
+                        </span>
+                      </span>
+                      <span
+                        className={`fast-switch ${fastMode ? "active" : ""}`}
+                        aria-hidden="true"
+                      >
+                        <span className="fast-switch-thumb" />
                       </span>
                     </button>
 

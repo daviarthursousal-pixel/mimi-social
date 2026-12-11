@@ -774,3 +774,25 @@ export function QuoteIcon({ size = 15, className = "" }: IconProps) {
     </svg>
   );
 }
+
+export function BoltIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M13.3 2.8 5.2 13.4h5.6L9.9 21.2l8.9-10.8h-5.6l.1-7.6Z"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
