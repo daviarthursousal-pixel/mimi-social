@@ -13,9 +13,9 @@ import {
 } from "@/components/MimiContext";
 import { useSpatialTilt } from "@/components/SpatialScene";
 import {
-  BoltIcon,
   BookmarkIcon,
   CloudIcon,
+  CompactLayoutIcon,
   EnvelopeIcon,
   FlowerIcon,
   HeartIcon,
@@ -47,8 +47,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     theme,
     toggleTheme,
     setThemeMode,
-    fastMode,
-    toggleFastMode,
+    compactMode,
+    toggleCompactMode,
     gradient,
     updateGradient,
     resetGradient,
@@ -207,17 +207,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <button
                 type="button"
-                className={`icon-btn ${fastMode ? "active" : ""}`}
+                className={`icon-btn ${compactMode ? "active" : ""}`}
                 title={
-                  fastMode
-                    ? "Desativar modo rápido (voltar animações 3D)"
-                    : "Ativar modo rápido (sem animações 3D)"
+                  compactMode
+                    ? "Desativar modo compacto (voltar layout completo)"
+                    : "Ativar modo compacto (layout limpo estilo X)"
                 }
-                aria-label="Alternar modo rápido"
-                aria-pressed={fastMode}
-                onClick={toggleFastMode}
+                aria-label="Alternar modo compacto"
+                aria-pressed={compactMode}
+                onClick={toggleCompactMode}
               >
-                <BoltIcon size={17} />
+                <CompactLayoutIcon size={17} />
               </button>
 
               <button
@@ -274,24 +274,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                     <button
                       type="button"
-                      className={`fast-mode-card ${fastMode ? "active" : ""}`}
-                      aria-pressed={fastMode}
-                      onClick={toggleFastMode}
+                      className={`compact-mode-card ${compactMode ? "active" : ""}`}
+                      aria-pressed={compactMode}
+                      onClick={toggleCompactMode}
                     >
-                      <span className="fast-mode-lead">
-                        <span className="fast-mode-badge">
-                          <BoltIcon size={15} />
+                      <span className="compact-mode-lead">
+                        <span className="compact-mode-badge">
+                          <CompactLayoutIcon size={15} />
                         </span>
-                        <span className="fast-mode-copy">
-                          <strong>Modo rápido</strong>
-                          <span>Sem 3D, brilho e partículas</span>
+                        <span className="compact-mode-copy">
+                          <strong>Modo compacto</strong>
+                          <span>Layout estilo X, limpo e sem 3D</span>
                         </span>
                       </span>
                       <span
-                        className={`fast-switch ${fastMode ? "active" : ""}`}
+                        className={`compact-switch ${compactMode ? "active" : ""}`}
                         aria-hidden="true"
                       >
-                        <span className="fast-switch-thumb" />
+                        <span className="compact-switch-thumb" />
                       </span>
                     </button>
 
@@ -439,7 +439,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="layout">
         <aside className="left-col">
-          <div className="card-slot">
+          <div className="card-slot side-note-slot">
             <div className="side-card spatial-card">
               {profile ? (
                 <Link href={profileHref} className="tiny-profile">
@@ -472,7 +472,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                   <div>
                     <strong>Visitante</strong>
-                    <span className="inline-icon-text">
+                    <span className="inline-icon-text visitor-sublabel">
                       Modo leitura <CloudIcon size={13} />
                     </span>
                   </div>
@@ -597,7 +597,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="card-slot">
+          <div className="card-slot side-note-slot">
             <div className="side-card spatial-card">
               <div className="side-label" style={{ marginTop: 0 }}>
                 Seu cantinho
@@ -619,7 +619,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
 
         <aside className="right-col">
-          <div className="card-slot">
+          <div className="card-slot side-note-slot">
             <div className="side-card spatial-card">
               <h3 className="right-title inline-icon-text">
                 Pessoas que você pode gostar <FlowerIcon size={16} />
@@ -658,7 +658,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   })}
                   <Link
                     href="/explorar"
-                    className="tool-btn"
+                    className="tool-btn right-discover-more"
                     style={{
                       display: "block",
                       textAlign: "center",
@@ -683,7 +683,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="card-slot">
+          <div className="card-slot side-note-slot">
             <div className="side-card spatial-card">
               <h3 className="right-title inline-icon-text">
                 Tags fofinhas <SparkleIcon size={15} />

@@ -73,7 +73,7 @@ export function FeedView() {
 
   return (
     <>
-      <div className="card-slot">
+      <div className="card-slot welcome-feed-slot">
         <div className="welcome spatial-card">
           <div className="welcome-copy">
             <h1 className="inline-icon-text">

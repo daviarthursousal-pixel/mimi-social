@@ -16,7 +16,12 @@ import { downloadPostToDevice } from "@/lib/post-download";
 import { useMimi } from "@/components/MimiContext";
 import { MentionAutocomplete } from "@/components/MentionAutocomplete";
 import { SharePostModal } from "@/components/SharePostModal";
-import { DownloadIcon, QuoteIcon, ShareIcon } from "@/components/MimiIcons";
+import {
+  BookmarkIcon,
+  DownloadIcon,
+  QuoteIcon,
+  ShareIcon,
+} from "@/components/MimiIcons";
 import type { CommentView, PostView } from "@/types/database";
 
 function renderFormattedText(content: string) {
@@ -803,6 +808,7 @@ export function PostCard({
             type="button"
             className={`action ${post.liked_by_me ? "liked" : ""}`}
             onClick={() => void handleLike()}
+            aria-label="Curtir"
           >
             {post.liked_by_me ? "♥" : "♡"} {post.likes_count}
           </button>
@@ -811,16 +817,18 @@ export function PostCard({
             type="button"
             className="action"
             onClick={() => void toggleComments()}
+            aria-label="Comentários"
           >
-            ☏ {post.comments_count} comentários
+            ☏ {post.comments_count} <span className="action-label">comentários</span>
           </button>
 
           <button
             type="button"
             className={`action ${post.reposted_by_me ? "liked" : ""}`}
             onClick={() => void handleRepost()}
+            aria-label="Repostar"
           >
-            ↻ {post.reposts_count} reposts
+            ↻ {post.reposts_count} <span className="action-label">reposts</span>
           </button>
 
           <button
@@ -828,16 +836,22 @@ export function PostCard({
             className="action inline-icon-text"
             onClick={handleQuotePost}
             title="Citar este post no seu perfil"
+            aria-label="Citar post"
           >
-            <QuoteIcon size={14} /> Citar
+            <QuoteIcon size={14} /> <span className="action-label">Citar</span>
           </button>
 
           <button
             type="button"
-            className={`action ${post.saved_by_me ? "liked" : ""}`}
+            className={`action inline-icon-text ${post.saved_by_me ? "liked" : ""}`}
             onClick={() => void handleSave()}
+            aria-label={post.saved_by_me ? "Remover dos salvos" : "Salvar post"}
+            title={post.saved_by_me ? "Remover dos salvos" : "Salvar post"}
           >
-            {post.saved_by_me ? "♥ Salvo" : "♧ Salvar"}
+            <BookmarkIcon size={14} filled={post.saved_by_me} />{" "}
+            <span className="action-label">
+              {post.saved_by_me ? "Salvo" : "Salvar"}
+            </span>
           </button>
 
           <button
@@ -845,18 +859,24 @@ export function PostCard({
             className="action inline-icon-text"
             onClick={() => setShareOpen(true)}
             title="Enviar na DM ou em outros aplicativos"
+            aria-label="Compartilhar post"
           >
-            <ShareIcon size={14} /> Compartilhar
+            <ShareIcon size={14} />{" "}
+            <span className="action-label">Compartilhar</span>
           </button>
 
           <button
             type="button"
-            className="action inline-icon-text"
+            className="action inline-icon-text action-download"
             disabled={downloading}
             onClick={() => void handleQuickDownload()}
             title="Baixar post no dispositivo"
+            aria-label="Baixar post"
           >
-            <DownloadIcon size={14} /> {downloading ? "..." : "Baixar"}
+            <DownloadIcon size={14} />{" "}
+            <span className="action-label">
+              {downloading ? "..." : "Baixar"}
+            </span>
           </button>
         </div>
 

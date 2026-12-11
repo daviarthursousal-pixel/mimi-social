@@ -114,9 +114,9 @@ interface MimiContextValue {
   quotingPost: PostView | null;
   setQuotingPost: (post: PostView | null) => void;
   signOut: () => Promise<void>;
-  fastMode: boolean;
-  setFastMode: (enabled: boolean) => void;
-  toggleFastMode: () => void;
+  compactMode: boolean;
+  setCompactMode: (enabled: boolean) => void;
+  toggleCompactMode: () => void;
   theme: ThemeMode;
   toggleTheme: () => void;
   setThemeMode: (mode: ThemeMode) => void;
@@ -171,7 +171,7 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
   const [toastVisible, setToastVisible] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("light");
-  const [fastMode, setFastModeState] = useState(false);
+  const [compactMode, setCompactModeState] = useState(false);
   const [gradient, setGradient] = useState<GradientConfig>(
     LIGHT_GRADIENT_PRESETS[0]
   );
@@ -182,7 +182,12 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     const savedTheme = window.localStorage.getItem("mimi_theme");
     const initialTheme: ThemeMode = savedTheme === "dark" ? "dark" : "light";
     setTheme(initialTheme);
-    setFastModeState(window.localStorage.getItem("mimi_fast_mode") === "1");
+    const savedCompact = window.localStorage.getItem("mimi_compact_mode");
+    const initialCompact =
+      savedCompact !== null
+        ? savedCompact === "1"
+        : window.localStorage.getItem("mimi_fast_mode") === "1";
+    setCompactModeState(initialCompact);
 
     const savedGradRaw = window.localStorage.getItem("mimi_gradient");
     if (savedGradRaw) {
@@ -210,28 +215,28 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  // Apply theme, fastMode & gradient CSS variables to root document
+  // Apply theme, compactMode & gradient CSS variables to root document
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     root.dataset.theme = theme;
-    root.dataset.fastMode = fastMode ? "1" : "0";
+    root.dataset.compactMode = compactMode ? "1" : "0";
     root.style.setProperty("--bg-grad-1", gradient.grad1);
     root.style.setProperty("--bg-grad-2", gradient.grad2);
     root.style.setProperty("--bg-grad-3", gradient.grad3);
     root.style.setProperty("--bg-angle", `${gradient.angle}deg`);
-  }, [theme, fastMode, gradient]);
+  }, [theme, compactMode, gradient]);
 
-  const setFastMode = useCallback((enabled: boolean) => {
-    setFastModeState(enabled);
+  const setCompactMode = useCallback((enabled: boolean) => {
+    setCompactModeState(enabled);
     if (typeof window !== "undefined") {
-      window.localStorage.setItem("mimi_fast_mode", enabled ? "1" : "0");
+      window.localStorage.setItem("mimi_compact_mode", enabled ? "1" : "0");
     }
   }, []);
 
-  const toggleFastMode = useCallback(() => {
-    setFastMode(!fastMode);
-  }, [fastMode, setFastMode]);
+  const toggleCompactMode = useCallback(() => {
+    setCompactMode(!compactMode);
+  }, [compactMode, setCompactMode]);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setTheme(mode);
@@ -530,9 +535,9 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
         quotingPost,
         setQuotingPost,
         signOut,
-        fastMode,
-        setFastMode,
-        toggleFastMode,
+        compactMode,
+        setCompactMode,
+        toggleCompactMode,
         theme,
         toggleTheme,
         setThemeMode,

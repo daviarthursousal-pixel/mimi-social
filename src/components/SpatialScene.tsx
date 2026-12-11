@@ -38,11 +38,20 @@ export function useSpatialTilt(
   scopeRef: React.RefObject<HTMLElement | null>,
   deps: unknown[] = []
 ) {
-  const { fastMode } = useMimi();
+  const { compactMode } = useMimi();
 
   useEffect(() => {
-    if (fastMode) return;
     const scope = scopeRef.current ?? document;
+    if (compactMode) {
+      scope.querySelectorAll<HTMLElement>(".spatial-card").forEach((card) => {
+        gsap.killTweensOf(card);
+        delete card.dataset.tiltBound;
+        card.style.transform = "";
+        card.style.willChange = "";
+        card.style.setProperty("--glare-opacity", "0");
+      });
+      return;
+    }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fine = window.matchMedia("(pointer: fine)").matches;
     if (reduced || !fine) return;
@@ -114,20 +123,30 @@ export function useSpatialTilt(
       cleanups.forEach((fn) => fn());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, fastMode]);
+  }, [...deps, compactMode]);
 }
 
 export function useFeedAnimations(
   containerRef: React.RefObject<HTMLElement | null>,
   itemKey: string
 ) {
-  const { fastMode } = useMimi();
+  const { compactMode } = useMimi();
   useSpatialTilt(containerRef, [itemKey]);
 
   useEffect(() => {
-    if (fastMode) return;
     const container = containerRef.current;
     if (!container) return;
+    if (compactMode) {
+      container
+        .querySelectorAll<HTMLElement>(".post, .profile-card, .empty, .post-image")
+        .forEach((el) => {
+          gsap.killTweensOf(el);
+          el.style.opacity = "";
+          el.style.transform = "";
+          el.style.willChange = "";
+        });
+      return;
+    }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) return;
 
@@ -212,15 +231,15 @@ export function useFeedAnimations(
     return () => {
       triggers.forEach((t) => t.kill());
     };
-  }, [containerRef, itemKey, fastMode]);
+  }, [containerRef, itemKey, compactMode]);
 }
 
 export function SpatialBackground() {
   const bgRef = useRef<HTMLDivElement>(null);
-  const { fastMode } = useMimi();
+  const { compactMode } = useMimi();
 
   useEffect(() => {
-    if (fastMode) return;
+    if (compactMode) return;
     const bg = bgRef.current;
     if (!bg) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -269,9 +288,9 @@ export function SpatialBackground() {
         window.removeEventListener("pointermove", onPointerMove);
       }
     };
-  }, [fastMode]);
+  }, [compactMode]);
 
-  if (fastMode) return null;
+  if (compactMode) return null;
 
   return (
     <div className="spatial-bg" ref={bgRef} aria-hidden="true">

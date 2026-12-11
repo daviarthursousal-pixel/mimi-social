@@ -270,7 +270,11 @@ export function UserIcon({ size = 17, className = "" }: IconProps) {
   );
 }
 
-export function BookmarkIcon({ size = 17, className = "" }: IconProps) {
+export function BookmarkIcon({
+  size = 17,
+  filled = false,
+  className = "",
+}: IconProps & { filled?: boolean }) {
   return (
     <svg
       width={size}
@@ -282,7 +286,7 @@ export function BookmarkIcon({ size = 17, className = "" }: IconProps) {
     >
       <path
         d="M6.5 4.5h11a1.5 1.5 0 0 1 1.5 1.5v14l-7-4.4L5 20V6a1.5 1.5 0 0 1 1.5-1.5Z"
-        fill="#ffeef6"
+        fill={filled ? "#f38db7" : "#ffeef6"}
         stroke="currentColor"
         strokeWidth="1.7"
         strokeLinejoin="round"
@@ -770,6 +774,36 @@ export function QuoteIcon({ size = 15, className = "" }: IconProps) {
         strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function CompactLayoutIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="3.2"
+        y="4.2"
+        width="17.6"
+        height="15.6"
+        rx="4"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.65"
+      />
+      <path
+        d="M8.4 4.4v15.2M15.6 4.4v15.2M8.4 10.2h7.2M8.4 14.5h7.2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
       />
     </svg>
   );
