@@ -15,6 +15,8 @@ import { DEFAULT_AVATAR_URL } from "@/lib/format";
 import type { DmProfileSummary } from "@/lib/dm-data";
 import { useMimi } from "@/components/MimiContext";
 import {
+  FlipCameraIcon,
+  ImageIcon,
   MaximizeIcon,
   MicIcon,
   MicOffIcon,
@@ -124,6 +126,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const [camEnabled, setCamEnabled] = useState(false);
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [screenSharing, setScreenSharing] = useState(false);
+  const [mobileShareOpen, setMobileShareOpen] = useState(false);
+  const [pendingShareTarget, setPendingShareTarget] =
+    useState<DmProfileSummary | null>(null);
   const [remoteHasVideo, setRemoteHasVideo] = useState(false);
   const [peerState, setPeerState] = useState<PeerMediaState>({
     micMuted: false,
@@ -142,8 +147,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const ringTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const invitePulseRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const disconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const canvasKeepaliveRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const keepaliveAudioCtxRef = useRef<AudioContext | null>(null);
   const stopScreenShareRef = useRef<() => Promise<void>>(async () => {});
+  const mobileShareFileRef = useRef<HTMLInputElement>(null);
 
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -204,6 +211,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(disconnectTimerRef.current);
       disconnectTimerRef.current = null;
     }
+    if (canvasKeepaliveRef.current) {
+      clearInterval(canvasKeepaliveRef.current);
+      canvasKeepaliveRef.current = null;
+    }
     if (keepaliveAudioCtxRef.current) {
       void keepaliveAudioCtxRef.current.close().catch(() => {});
       keepaliveAudioCtxRef.current = null;
@@ -247,7 +258,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     setBrowserFullscreenTarget(null);
     setMicMuted(false);
     setCamEnabled(false);
+    setFacingMode("user");
     setScreenSharing(false);
+    setMobileShareOpen(false);
+    setPendingShareTarget(null);
     setRemoteHasVideo(false);
     setPeerState({ micMuted: false, camEnabled: false, screenSharing: false });
 
@@ -764,12 +778,21 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     [supabase]
   );
 
+  const hasNativeDisplayMedia = useCallback((): boolean => {
+    if (typeof navigator === "undefined") return false;
+    const legacyNav = navigator as Navigator & {
+      getDisplayMedia?: (options?: DisplayMediaStreamOptions) => Promise<MediaStream>;
+    };
+    return (
+      typeof navigator.mediaDevices?.getDisplayMedia === "function" ||
+      typeof legacyNav.getDisplayMedia === "function"
+    );
+  }, []);
+
   const requestCleanScreenStream = useCallback(async (): Promise<MediaStream> => {
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      throw new Error(
-        "Este navegador móvel não libera captura de tela nativa. Use Chrome/Edge no Android ou ative a câmera traseira na chamada."
-      );
-    }
+    const legacyNav = navigator as Navigator & {
+      getDisplayMedia?: (options?: DisplayMediaStreamOptions) => Promise<MediaStream>;
+    };
     const displayOptions: ExtendedDisplayMediaOptions = {
       video: { frameRate: { ideal: 24, max: 30 } },
       audio: false,
@@ -780,23 +803,31 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     };
 
     let displayStream: MediaStream;
-    try {
-      displayStream = await navigator.mediaDevices.getDisplayMedia(
-        displayOptions
-      );
-    } catch (err) {
-      // Mobile browsers often reject desktop-only display constraints (TypeError / OverconstrainedError)
-      if (
-        err instanceof TypeError ||
-        (err instanceof DOMException && err.name === "OverconstrainedError")
-      ) {
-        displayStream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
-          audio: false,
-        });
-      } else {
-        throw err;
+    if (typeof navigator.mediaDevices?.getDisplayMedia === "function") {
+      try {
+        displayStream = await navigator.mediaDevices.getDisplayMedia(
+          displayOptions
+        );
+      } catch (err) {
+        if (
+          err instanceof TypeError ||
+          (err instanceof DOMException && err.name === "OverconstrainedError")
+        ) {
+          displayStream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: false,
+          });
+        } else {
+          throw err;
+        }
       }
+    } else if (typeof legacyNav.getDisplayMedia === "function") {
+      displayStream = await legacyNav.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+    } else {
+      throw new Error("NATIVE_DISPLAY_UNAVAILABLE");
     }
 
     // Guarantee zero site/system audio tracks are retained or sent
@@ -807,8 +838,66 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     return displayStream;
   }, []);
 
+  const createImageScreenStream = useCallback(async (file: File): Promise<MediaStream> => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1280;
+    canvas.height = 720;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || typeof canvas.captureStream !== "function") {
+      throw new Error("Seu navegador não suporta transmissão de imagem na chamada.");
+    }
+
+    const imgUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Não foi possível carregar a imagem selecionada."));
+        el.src = imgUrl;
+      });
+
+      const drawFrame = () => {
+        ctx.fillStyle = "#120d18";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const scale = Math.min(
+          canvas.width / Math.max(1, img.naturalWidth),
+          canvas.height / Math.max(1, img.naturalHeight),
+        );
+        const drawW = img.naturalWidth * scale;
+        const drawH = img.naturalHeight * scale;
+        const dx = (canvas.width - drawW) / 2;
+        const dy = (canvas.height - drawH) / 2;
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+      };
+
+      drawFrame();
+      if (canvasKeepaliveRef.current) {
+        clearInterval(canvasKeepaliveRef.current);
+      }
+      let tick = 0;
+      canvasKeepaliveRef.current = setInterval(() => {
+        tick = (tick + 1) % 2;
+        drawFrame();
+        ctx.fillStyle = tick === 0 ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.02)";
+        ctx.fillRect(0, 0, 1, 1);
+      }, 350);
+
+      const stream = canvas.captureStream(15);
+      const track = stream.getVideoTracks()[0];
+      if (!track) {
+        throw new Error("Não foi possível iniciar o fluxo da imagem.");
+      }
+      return stream;
+    } finally {
+      URL.revokeObjectURL(imgUrl);
+    }
+  }, []);
+
   const acquireUserMedia = useCallback(
-    async (requestedMode: CallMode): Promise<{ stream: MediaStream; actualMode: CallMode }> => {
+    async (
+      requestedMode: CallMode,
+      preferredFacing: "user" | "environment" = "user",
+    ): Promise<{ stream: MediaStream; actualMode: CallMode }> => {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error("Seu navegador não suporta chamadas de áudio e vídeo.");
       }
@@ -821,7 +910,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
             audio: audioConstraints,
-            video: true,
+            video: { facingMode: { ideal: preferredFacing } },
           });
           return { stream, actualMode: "video" };
         } catch (err) {
@@ -845,6 +934,83 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const launchCallWithStreams = useCallback(
+    async (
+      target: DmProfileSummary,
+      resolvedMode: CallMode,
+      localStream: MediaStream,
+      screenStream: MediaStream | null,
+      initialFacing: "user" | "environment" = "user",
+    ) => {
+      localStreamRef.current = localStream;
+      if (screenStream) {
+        screenStreamRef.current = screenStream;
+        const screenTrack = screenStream.getVideoTracks()[0];
+        if (screenTrack) {
+          screenTrack.onended = () => {
+            void stopScreenShareRef.current();
+          };
+        }
+      }
+
+      const callId = crypto.randomUUID();
+      callIdRef.current = callId;
+
+      setPartner(target);
+      setMode(resolvedMode);
+      setFacingMode(initialFacing);
+      setCamEnabled(resolvedMode === "video");
+      setMicMuted(false);
+      setScreenSharing(Boolean(screenStream));
+      setStatus("ringing");
+      setMinimized(false);
+
+      const room = await setupRoomChannel(callId, true, resolvedMode);
+      createPeerConnection(room);
+
+      const invitePayload: CallInvitePayload = {
+        callId,
+        mode: resolvedMode,
+        from: {
+          id: profile!.id,
+          handle: profile!.handle,
+          display_name: profile!.display_name,
+          avatar_url: profile!.avatar_url,
+        },
+      };
+
+      await sendInviteToPartner(target.id, invitePayload);
+
+      invitePulseRef.current = setInterval(() => {
+        if (statusRef.current === "ringing") {
+          void sendInviteToPartner(target.id, invitePayload);
+        }
+      }, 3000);
+
+      ringTimerRef.current = setTimeout(() => {
+        if (statusRef.current === "ringing") {
+          showToast(`@${target.handle} não respondeu à chamada.`);
+          if (roomChannelRef.current) {
+            void roomChannelRef.current.send({
+              type: "broadcast",
+              event: "call:hangup",
+              payload: {},
+            });
+          }
+          cleanupCall();
+        }
+      }, 45000);
+    },
+    [
+      cleanupCall,
+      createPeerConnection,
+      profile,
+      sendInviteToPartner,
+      setupRoomChannel,
+      showToast,
+    ],
+  );
+
   const startCall = useCallback(
     async (target: DmProfileSummary, requestedMode: CallMode) => {
       if (!profile) {
@@ -856,75 +1022,44 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      if (requestedMode === "screen" && !hasNativeDisplayMedia()) {
+        setPendingShareTarget(target);
+        setMobileShareOpen(true);
+        return;
+      }
+
       try {
         let preAcquiredScreen: MediaStream | null = null;
         if (requestedMode === "screen") {
-          preAcquiredScreen = await requestCleanScreenStream();
+          try {
+            preAcquiredScreen = await requestCleanScreenStream();
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              err.message === "NATIVE_DISPLAY_UNAVAILABLE"
+            ) {
+              setPendingShareTarget(target);
+              setMobileShareOpen(true);
+              return;
+            }
+            throw err;
+          }
         }
 
         const { stream, actualMode } = await acquireUserMedia(
-          requestedMode === "screen" ? "audio" : requestedMode
+          requestedMode === "screen" ? "audio" : requestedMode,
+          "user",
         );
         const resolvedMode: CallMode =
           requestedMode === "screen" ? "screen" : actualMode;
 
-        localStreamRef.current = stream;
-        if (preAcquiredScreen) {
-          screenStreamRef.current = preAcquiredScreen;
-          const screenTrack = preAcquiredScreen.getVideoTracks()[0];
-          if (screenTrack) {
-            screenTrack.onended = () => {
-              void stopScreenShareRef.current();
-            };
-          }
-        }
-
-        const callId = crypto.randomUUID();
-        callIdRef.current = callId;
-
-        setPartner(target);
-        setMode(resolvedMode);
-        setCamEnabled(resolvedMode === "video");
-        setMicMuted(false);
-        setScreenSharing(Boolean(preAcquiredScreen));
-        setStatus("ringing");
-        setMinimized(false);
-
-        const room = await setupRoomChannel(callId, true, resolvedMode);
-        createPeerConnection(room);
-
-        const invitePayload: CallInvitePayload = {
-          callId,
-          mode: resolvedMode,
-          from: {
-            id: profile.id,
-            handle: profile.handle,
-            display_name: profile.display_name,
-            avatar_url: profile.avatar_url,
-          },
-        };
-
-        await sendInviteToPartner(target.id, invitePayload);
-
-        invitePulseRef.current = setInterval(() => {
-          if (statusRef.current === "ringing") {
-            void sendInviteToPartner(target.id, invitePayload);
-          }
-        }, 3000);
-
-        ringTimerRef.current = setTimeout(() => {
-          if (statusRef.current === "ringing") {
-            showToast(`@${target.handle} não respondeu à chamada.`);
-            if (roomChannelRef.current) {
-              void roomChannelRef.current.send({
-                type: "broadcast",
-                event: "call:hangup",
-                payload: {},
-              });
-            }
-            cleanupCall();
-          }
-        }, 45000);
+        await launchCallWithStreams(
+          target,
+          resolvedMode,
+          stream,
+          preAcquiredScreen,
+          "user",
+        );
       } catch (err) {
         cleanupCall();
         showToast(describeMediaError(err));
@@ -933,12 +1068,11 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     [
       acquireUserMedia,
       cleanupCall,
-      createPeerConnection,
+      hasNativeDisplayMedia,
+      launchCallWithStreams,
       openAuthModal,
       profile,
       requestCleanScreenStream,
-      sendInviteToPartner,
-      setupRoomChannel,
       showToast,
     ]
   );
@@ -1061,6 +1195,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   }, [camEnabled, micMuted, screenSharing, sendMediaState]);
 
   const stopScreenShareInternal = useCallback(async () => {
+    if (canvasKeepaliveRef.current) {
+      clearInterval(canvasKeepaliveRef.current);
+      canvasKeepaliveRef.current = null;
+    }
     if (screenStreamRef.current) {
       screenStreamRef.current.getTracks().forEach((t) => t.stop());
       screenStreamRef.current = null;
@@ -1115,7 +1253,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const camStream = await navigator.mediaDevices.getUserMedia({
-        video: true,
+        video: { facingMode: { ideal: facingMode } },
         audio: false,
       });
       const newTrack = camStream.getVideoTracks()[0];
@@ -1143,33 +1281,100 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     }
   }, [
     camEnabled,
+    facingMode,
     micMuted,
     renegotiate,
-    requestCleanScreenStream,
     screenSharing,
     sendMediaState,
     showToast,
     syncVideoElements,
   ]);
 
+  const acquireFlippedVideoTrack = useCallback(
+    async (
+      targetFacing: "user" | "environment",
+      prevDeviceId?: string,
+    ): Promise<MediaStreamTrack | null> => {
+      try {
+        const exactStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: targetFacing } },
+          audio: false,
+        });
+        const exactTrack = exactStream.getVideoTracks()[0];
+        if (exactTrack) return exactTrack;
+      } catch {
+        // Fallback to ideal or explicit device enumeration below
+      }
+
+      if (navigator.mediaDevices?.enumerateDevices) {
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const videoInputs = devices.filter((d) => d.kind === "videoinput");
+          const alt =
+            videoInputs.find((d) => {
+              const label = d.label.toLowerCase();
+              if (targetFacing === "environment") {
+                return (
+                  d.deviceId !== prevDeviceId &&
+                  (label.includes("back") ||
+                    label.includes("rear") ||
+                    label.includes("environment") ||
+                    label.includes("traseira"))
+                );
+              }
+              return (
+                d.deviceId !== prevDeviceId &&
+                (label.includes("front") ||
+                  label.includes("user") ||
+                  label.includes("selfie") ||
+                  label.includes("frontal"))
+              );
+            }) ?? videoInputs.find((d) => d.deviceId && d.deviceId !== prevDeviceId);
+
+          if (alt?.deviceId) {
+            const devStream = await navigator.mediaDevices.getUserMedia({
+              video: { deviceId: { exact: alt.deviceId } },
+              audio: false,
+            });
+            const devTrack = devStream.getVideoTracks()[0];
+            if (devTrack) return devTrack;
+          }
+        } catch {
+          // Ignore and try ideal fallback
+        }
+      }
+
+      const idealStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: targetFacing } },
+        audio: false,
+      });
+      return idealStream.getVideoTracks()[0] ?? null;
+    },
+    [],
+  );
+
   const flipCamera = useCallback(async () => {
     const localStream = localStreamRef.current;
     const pc = pcRef.current;
     if (!localStream || !camEnabled) return;
 
-    const nextMode = facingMode === "user" ? "environment" : "user";
-    try {
-      const nextStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: nextMode } },
-        audio: false,
-      });
-      const nextTrack = nextStream.getVideoTracks()[0];
-      if (!nextTrack) return;
+    const prevMode = facingMode;
+    const nextMode = prevMode === "user" ? "environment" : "user";
+    const oldTracks = localStream.getVideoTracks();
+    const prevDeviceId = oldTracks[0]?.getSettings?.().deviceId;
 
-      localStream.getVideoTracks().forEach((oldTrack) => {
-        oldTrack.stop();
-        localStream.removeTrack(oldTrack);
-      });
+    // Release active mobile camera hardware before opening opposite lens
+    oldTracks.forEach((oldTrack) => {
+      oldTrack.stop();
+      localStream.removeTrack(oldTrack);
+    });
+
+    try {
+      const nextTrack = await acquireFlippedVideoTrack(nextMode, prevDeviceId);
+      if (!nextTrack) {
+        throw new Error("Nenhuma câmera alternativa disponível neste dispositivo.");
+      }
+
       localStream.addTrack(nextTrack);
       setFacingMode(nextMode);
 
@@ -1179,33 +1384,54 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           .find((s) => s.track?.kind === "video" || s.track === null);
         if (videoSender) {
           await videoSender.replaceTrack(nextTrack);
+        } else {
+          pc.addTrack(nextTrack, localStream);
+          await renegotiate();
         }
       }
       syncVideoElements();
     } catch (err) {
+      // Restore previous lens if flipping failed
+      try {
+        const fallbackTrack = await acquireFlippedVideoTrack(prevMode);
+        if (fallbackTrack) {
+          localStream.addTrack(fallbackTrack);
+          if (!screenSharing && pc) {
+            const videoSender = pc
+              .getSenders()
+              .find((s) => s.track?.kind === "video" || s.track === null);
+            if (videoSender) {
+              await videoSender.replaceTrack(fallbackTrack);
+            }
+          }
+          syncVideoElements();
+        }
+      } catch {
+        setCamEnabled(false);
+      }
       showToast(describeMediaError(err));
     }
-  }, [camEnabled, facingMode, screenSharing, showToast, syncVideoElements]);
+  }, [
+    acquireFlippedVideoTrack,
+    camEnabled,
+    facingMode,
+    renegotiate,
+    screenSharing,
+    showToast,
+    syncVideoElements,
+  ]);
 
-  const toggleScreenShare = useCallback(async () => {
-    if (screenSharing) {
-      await stopScreenShareInternal();
-      return;
-    }
-
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      showToast("Este navegador não suporta compartilhamento de tela.");
-      return;
-    }
-
-    try {
-      const displayStream = await requestCleanScreenStream();
+  const applyScreenStream = useCallback(
+    async (displayStream: MediaStream) => {
       const screenTrack = displayStream.getVideoTracks()[0];
       if (!screenTrack) {
         displayStream.getTracks().forEach((t) => t.stop());
         return;
       }
 
+      if (screenStreamRef.current) {
+        screenStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
       screenStreamRef.current = displayStream;
       setScreenSharing(true);
 
@@ -1228,17 +1454,138 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
       sendMediaState({ micMuted, camEnabled, screenSharing: true });
       syncVideoElements();
+    },
+    [camEnabled, micMuted, renegotiate, sendMediaState, syncVideoElements],
+  );
+
+  const toggleScreenShare = useCallback(async () => {
+    if (screenSharing) {
+      await stopScreenShareInternal();
+      return;
+    }
+
+    if (!hasNativeDisplayMedia()) {
+      setPendingShareTarget(null);
+      setMobileShareOpen(true);
+      return;
+    }
+
+    try {
+      const displayStream = await requestCleanScreenStream();
+      await applyScreenStream(displayStream);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      if (
+        err instanceof Error &&
+        err.message === "NATIVE_DISPLAY_UNAVAILABLE"
+      ) {
+        setPendingShareTarget(null);
+        setMobileShareOpen(true);
         return;
       }
       showToast(describeMediaError(err));
     }
   }, [
-    camEnabled,
-    micMuted,
-    renegotiate,
+    applyScreenStream,
+    hasNativeDisplayMedia,
     requestCleanScreenStream,
+    screenSharing,
+    showToast,
+    stopScreenShareInternal,
+  ]);
+
+  const handleMobileShareImagePick = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+
+      const target = pendingShareTarget;
+      setMobileShareOpen(false);
+      setPendingShareTarget(null);
+
+      try {
+        const imageStream = await createImageScreenStream(file);
+        if (target && statusRef.current === "idle") {
+          const { stream } = await acquireUserMedia("audio", "user");
+          await launchCallWithStreams(target, "screen", stream, imageStream, "user");
+        } else if (statusRef.current !== "idle") {
+          await applyScreenStream(imageStream);
+        }
+      } catch (err) {
+        showToast(describeMediaError(err));
+      }
+    },
+    [
+      acquireUserMedia,
+      applyScreenStream,
+      createImageScreenStream,
+      launchCallWithStreams,
+      pendingShareTarget,
+      showToast,
+    ],
+  );
+
+  const handleMobileRearCameraShare = useCallback(async () => {
+    const target = pendingShareTarget;
+    setMobileShareOpen(false);
+    setPendingShareTarget(null);
+
+    try {
+      if (target && statusRef.current === "idle") {
+        const { stream, actualMode } = await acquireUserMedia("video", "environment");
+        await launchCallWithStreams(target, actualMode, stream, null, "environment");
+        return;
+      }
+
+      const localStream = localStreamRef.current;
+      const pc = pcRef.current;
+      if (!localStream || !pc) return;
+
+      if (screenSharing) {
+        await stopScreenShareInternal();
+      }
+
+      const oldTracks = localStream.getVideoTracks();
+      oldTracks.forEach((t) => {
+        t.stop();
+        localStream.removeTrack(t);
+      });
+
+      const rearTrack = await acquireFlippedVideoTrack("environment");
+      if (!rearTrack) {
+        throw new Error("Câmera traseira indisponível neste dispositivo.");
+      }
+
+      localStream.addTrack(rearTrack);
+      setFacingMode("environment");
+      setCamEnabled(true);
+      setMode("video");
+
+      const videoSender = pc
+        .getSenders()
+        .find((s) => s.track?.kind === "video" || s.track === null);
+      if (videoSender) {
+        await videoSender.replaceTrack(rearTrack);
+      } else {
+        pc.addTrack(rearTrack, localStream);
+        await renegotiate();
+      }
+
+      sendMediaState({ micMuted, camEnabled: true, screenSharing: false });
+      syncVideoElements();
+    } catch (err) {
+      showToast(describeMediaError(err));
+    }
+  }, [
+    acquireFlippedVideoTrack,
+    acquireUserMedia,
+    launchCallWithStreams,
+    micMuted,
+    pendingShareTarget,
+    renegotiate,
     screenSharing,
     sendMediaState,
     showToast,
@@ -1466,9 +1813,24 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                         muted
                         playsInline
                         className={`call-pip-video ${
-                          screenSharing ? "screen" : ""
+                          screenSharing
+                            ? "screen"
+                            : facingMode === "environment"
+                            ? "rear"
+                            : ""
                         }`}
                       />
+                      {camEnabled && !screenSharing && (
+                        <button
+                          type="button"
+                          className="call-pip-flip-btn"
+                          title="Virar câmera (frontal / traseira)"
+                          aria-label="Virar câmera"
+                          onClick={() => void flipCamera()}
+                        >
+                          <FlipCameraIcon size={12} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="call-pip-fs-btn"
@@ -1522,6 +1884,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                     onClick={() => void flipCamera()}
                     title="Alternar entre câmera frontal e traseira (celular)"
                   >
+                    <FlipCameraIcon size={16} />
                     <span>Virar câm.</span>
                   </button>
                 )}
@@ -1554,6 +1917,62 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         )}
+      <input
+        ref={mobileShareFileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => void handleMobileShareImagePick(e)}
+      />
+
+      {mobileShareOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setMobileShareOpen(false);
+              setPendingShareTarget(null);
+            }
+          }}
+        >
+          <div className="modal call-mobile-share-modal">
+            <h2 className="inline-icon-text">
+              <ScreenShareIcon size={18} /> Compartilhar tela no celular
+            </h2>
+            <p>
+              Os navegadores de celular (inclusive Chrome e Safari mobile) não
+              liberam captura direta de outros aplicativos pelo site. Escolha como
+              transmitir agora na chamada:
+            </p>
+            <div className="call-mobile-share-options">
+              <button
+                type="button"
+                className="primary-btn inline-icon-text"
+                onClick={() => mobileShareFileRef.current?.click()}
+              >
+                <ImageIcon size={16} /> Transmitir print / imagem na tela
+              </button>
+              <button
+                type="button"
+                className="soft-btn inline-icon-text"
+                onClick={() => void handleMobileRearCameraShare()}
+              >
+                <FlipCameraIcon size={16} /> Mostrar com câmera traseira
+              </button>
+              <button
+                type="button"
+                className="soft-btn"
+                onClick={() => {
+                  setMobileShareOpen(false);
+                  setPendingShareTarget(null);
+                }}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </CallContext.Provider>
   );
 }

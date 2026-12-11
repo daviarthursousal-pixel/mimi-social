@@ -3160,8 +3160,12 @@ a {
   transform: scaleX(-1);
 }
 
-.call-pip-video.screen {
+.call-pip-video.screen,
+.call-pip-video.rear {
   transform: none;
+}
+
+.call-pip-video.screen {
   object-fit: contain;
 }
 
@@ -3192,8 +3196,33 @@ a {
   transition: background-color 0.15s;
 }
 
+.call-pip-flip-btn {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 7px;
+  background: rgba(15, 10, 20, 0.72);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.15s;
+}
+
+.call-pip-flip-btn:hover,
 .call-pip-fs-btn:hover {
   background: rgba(223, 99, 150, 0.85);
+}
+
+.call-mobile-share-modal {
+  max-width: 420px;
+}
+
+.call-mobile-share-options {
+  display: grid;
+  gap: 8px;
 }
 
 .call-controls {
@@ -3858,13 +3887,14 @@ a {
   }
 
   .call-controls {
+    display: flex;
     flex-wrap: wrap;
     justify-content: center;
   }
 
   .call-ctrl-btn {
-    flex: 1 1 auto;
-    min-width: 84px;
+    flex: 1 1 30%;
+    min-width: 76px;
     justify-content: center;
   }
 }

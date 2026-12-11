@@ -796,3 +796,37 @@ export function BoltIcon({ size = 16, className = "" }: IconProps) {
     </svg>
   );
 }
+
+export function FlipCameraIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M4.5 8.5a2 2 0 0 1 2-2h2l1.2-1.7h4.6l1.2 1.7h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-8Z"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9.5 11.4a3.1 3.1 0 0 1 4.9-.5M14.5 13.6a3.1 3.1 0 0 1-4.9.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M14.8 9.4v1.8H13M9.2 15.6v-1.8H11"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
