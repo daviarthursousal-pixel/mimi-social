@@ -8,11 +8,11 @@ import {
   extractHashtags,
   MAX_POST_IMAGES,
   MAX_POST_LENGTH,
-  MIMI_EMOJIS,
   validateImageFile,
 } from "@/lib/format";
 import { uploadMediaFile } from "@/lib/storage";
 import { useMimi } from "@/components/MimiContext";
+import { EmojiKaomojiPicker } from "@/components/EmojiKaomojiPicker";
 import {
   FlowerIcon,
   ImageIcon,
@@ -41,6 +41,7 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const emojiWrapRef = useRef<HTMLDivElement>(null);
 
   const [text, setText] = useState("");
   const [images, setImages] = useState<PendingImage[]>([]);
@@ -59,6 +60,20 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
       setTimeout(() => textareaRef.current?.focus(), 120);
     }
   }, []);
+
+  useEffect(() => {
+    if (!emojiOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        emojiWrapRef.current &&
+        !emojiWrapRef.current.contains(e.target as Node)
+      ) {
+        setEmojiOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [emojiOpen]);
 
   // Hydrate composer if user clicked "Continuar" on a draft
   useEffect(() => {
@@ -505,26 +520,21 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
             onChange={handleSelectImages}
           />
 
-          <div className="emoji-wrap">
+          <div className="emoji-wrap" ref={emojiWrapRef}>
             <button
-              className="tool-btn inline-icon-text"
+              className={`tool-btn inline-icon-text ${emojiOpen ? "active" : ""}`}
               type="button"
+              aria-label="Inserir emoji ou kaomoji"
+              aria-expanded={emojiOpen}
               onClick={() => setEmojiOpen((v) => !v)}
             >
               <SmileIcon size={15} /> Emoji
             </button>
             {emojiOpen && (
-              <div className="emoji-picker">
-                {MIMI_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => insertEmoji(emoji)}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
+              <EmojiKaomojiPicker
+                onSelect={insertEmoji}
+                onClose={() => setEmojiOpen(false)}
+              />
             )}
           </div>
 

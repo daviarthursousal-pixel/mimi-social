@@ -8,7 +8,6 @@ import {
   DEFAULT_AVATAR_URL,
   formatRelativeTime,
   isSafeMediaUrl,
-  MIMI_EMOJIS,
   validateDmMediaFile,
 } from "@/lib/format";
 import {
@@ -23,6 +22,7 @@ import {
 } from "@/lib/dm-data";
 import { uploadDmMediaFile } from "@/lib/storage";
 import { useMimi } from "@/components/MimiContext";
+import { EmojiKaomojiPicker } from "@/components/EmojiKaomojiPicker";
 import { useSpatialTilt } from "@/components/SpatialScene";
 import {
   EnvelopeIcon,
@@ -59,6 +59,7 @@ export function MessagesView() {
   const dmInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const dmEmojiWrapRef = useRef<HTMLDivElement>(null);
 
   const [conversations, setConversations] = useState<ConversationPreview[]>([]);
   const [activePartner, setActivePartner] = useState<DmProfileSummary | null>(
@@ -94,6 +95,20 @@ export function MessagesView() {
     if (imageInputRef.current) imageInputRef.current.value = "";
     if (videoInputRef.current) videoInputRef.current.value = "";
   }, []);
+
+  useEffect(() => {
+    if (!emojiOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        dmEmojiWrapRef.current &&
+        !dmEmojiWrapRef.current.contains(e.target as Node)
+      ) {
+        setEmojiOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [emojiOpen]);
 
   useEffect(() => {
     return () => {
@@ -750,28 +765,22 @@ export function MessagesView() {
                         />
                       </label>
 
-                      <div className="emoji-wrap">
+                      <div className="emoji-wrap" ref={dmEmojiWrapRef}>
                         <button
                           type="button"
                           className={`dm-tool-btn ${emojiOpen ? "active" : ""}`}
-                          title="Inserir emoji"
-                          aria-label="Inserir emoji"
+                          title="Inserir emoji ou kaomoji"
+                          aria-label="Inserir emoji ou kaomoji"
+                          aria-expanded={emojiOpen}
                           onClick={() => setEmojiOpen((v) => !v)}
                         >
                           <SmileIcon size={16} />
                         </button>
                         {emojiOpen && (
-                          <div className="emoji-picker dm-emoji-picker">
-                            {MIMI_EMOJIS.map((emoji) => (
-                              <button
-                                key={emoji}
-                                type="button"
-                                onClick={() => insertEmoji(emoji)}
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                          </div>
+                          <EmojiKaomojiPicker
+                            onSelect={insertEmoji}
+                            onClose={() => setEmojiOpen(false)}
+                          />
                         )}
                       </div>
                     </div>
