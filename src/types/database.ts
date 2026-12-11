@@ -54,12 +54,25 @@ export interface CommentView {
   author: Pick<Profile, "id" | "handle" | "display_name" | "avatar_url">;
 }
 
+export interface QuotedPostView {
+  id: string;
+  author_id: string;
+  content: string;
+  image_urls: string[];
+  video_url?: string | null;
+  created_at: string;
+  author: Pick<Profile, "id" | "handle" | "display_name" | "avatar_url">;
+}
+
 export interface PostView {
   id: string;
   feed_item_id: string;
   author_id: string;
   content: string;
   image_urls: string[];
+  video_url?: string | null;
+  quoted_post_id?: string | null;
+  quoted_post?: QuotedPostView | null;
   hashtags: string[];
   has_poll: boolean;
   edited_at: string | null;
@@ -92,7 +105,7 @@ export interface NotificationView {
   id: string;
   recipient_id: string;
   actor_id: string;
-  type: "like" | "comment" | "reply" | "repost" | "follow";
+  type: "like" | "comment" | "reply" | "repost" | "quote" | "mention" | "follow";
   post_id: string | null;
   comment_id: string | null;
   read_at: string | null;

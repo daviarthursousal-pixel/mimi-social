@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useMimi } from "@/components/MimiContext";
 
 interface BgStar {
   top: string;
@@ -37,7 +38,10 @@ export function useSpatialTilt(
   scopeRef: React.RefObject<HTMLElement | null>,
   deps: unknown[] = []
 ) {
+  const { fastMode } = useMimi();
+
   useEffect(() => {
+    if (fastMode) return;
     const scope = scopeRef.current ?? document;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fine = window.matchMedia("(pointer: fine)").matches;
@@ -110,16 +114,18 @@ export function useSpatialTilt(
       cleanups.forEach((fn) => fn());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, fastMode]);
 }
 
 export function useFeedAnimations(
   containerRef: React.RefObject<HTMLElement | null>,
   itemKey: string
 ) {
+  const { fastMode } = useMimi();
   useSpatialTilt(containerRef, [itemKey]);
 
   useEffect(() => {
+    if (fastMode) return;
     const container = containerRef.current;
     if (!container) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -206,13 +212,15 @@ export function useFeedAnimations(
     return () => {
       triggers.forEach((t) => t.kill());
     };
-  }, [containerRef, itemKey]);
+  }, [containerRef, itemKey, fastMode]);
 }
 
 export function SpatialBackground() {
   const bgRef = useRef<HTMLDivElement>(null);
+  const { fastMode } = useMimi();
 
   useEffect(() => {
+    if (fastMode) return;
     const bg = bgRef.current;
     if (!bg) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -261,7 +269,9 @@ export function SpatialBackground() {
         window.removeEventListener("pointermove", onPointerMove);
       }
     };
-  }, []);
+  }, [fastMode]);
+
+  if (fastMode) return null;
 
   return (
     <div className="spatial-bg" ref={bgRef} aria-hidden="true">

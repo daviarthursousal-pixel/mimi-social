@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   DEFAULT_AVATAR_URL,
@@ -11,11 +12,15 @@ import {
   pollExpiryLabel,
 } from "@/lib/format";
 import { fetchPostComments } from "@/lib/feed-data";
+import { downloadPostToDevice } from "@/lib/post-download";
 import { useMimi } from "@/components/MimiContext";
+import { MentionAutocomplete } from "@/components/MentionAutocomplete";
+import { SharePostModal } from "@/components/SharePostModal";
+import { DownloadIcon, QuoteIcon, ShareIcon } from "@/components/MimiIcons";
 import type { CommentView, PostView } from "@/types/database";
 
 function renderFormattedText(content: string) {
-  const parts = content.split(/(#[a-zA-Z0-9_À-ÿ]+)/g);
+  const parts = content.split(/(#[a-zA-Z0-9_À-ÿ]+|@[a-zA-Z0-9._]{2,24})/g);
   return parts.map((part, idx) => {
     if (part.startsWith("#") && part.length > 1) {
       return (
@@ -23,6 +28,18 @@ function renderFormattedText(content: string) {
           key={idx}
           href={`/explorar?q=${encodeURIComponent(part)}`}
           className="hashtag"
+        >
+          {part}
+        </Link>
+      );
+    }
+    if (part.startsWith("@") && part.length > 2) {
+      const handle = part.slice(1).toLowerCase();
+      return (
+        <Link
+          key={idx}
+          href={`/u/${encodeURIComponent(handle)}`}
+          className="mention"
         >
           {part}
         </Link>
@@ -42,18 +59,26 @@ export function PostCard({
   onRemoveFromView?: (postId: string, authorId?: string) => void;
 }) {
   const supabase = useMemo(() => createClient(), []);
-  const { profile, openAuthModal, showToast, openLightbox } = useMimi();
+  const router = useRouter();
+  const { profile, openAuthModal, showToast, openLightbox, setQuotingPost } = useMimi();
+
+  const commentInputRef = useRef<HTMLInputElement>(null);
+  const replyInputRef = useRef<HTMLInputElement>(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentsLoaded, setCommentsLoaded] = useState(false);
   const [comments, setComments] = useState<CommentView[]>([]);
   const [commentText, setCommentText] = useState("");
+  const [commentCursor, setCommentCursor] = useState<number | null>(null);
   const [commentBusy, setCommentBusy] = useState(false);
   const [replyingTo, setReplyingTo] = useState<CommentView | null>(null);
   const [replyText, setReplyText] = useState("");
+  const [replyCursor, setReplyCursor] = useState<number | null>(null);
   const [replyBusy, setReplyBusy] = useState(false);
 
+  const [shareOpen, setShareOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(post.content);
   const [reportOpen, setReportOpen] = useState(false);
@@ -61,6 +86,37 @@ export function PostCard({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const isOwner = profile?.id === post.author_id;
+
+  function handleQuotePost() {
+    if (!profile) {
+      openAuthModal("login");
+      return;
+    }
+    setQuotingPost(post);
+    const inputEl = document.getElementById("postInput");
+    if (inputEl) {
+      inputEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => (inputEl as HTMLTextAreaElement).focus(), 160);
+    } else {
+      router.push(`/?quote=${encodeURIComponent(post.id)}`);
+    }
+  }
+
+  async function handleQuickDownload() {
+    setDownloading(true);
+    try {
+      const kind = await downloadPostToDevice(post);
+      showToast(
+        kind === "media"
+          ? "Mídia salva no seu dispositivo"
+          : "Cartão do post salvo no seu dispositivo",
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Erro ao baixar post.");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   async function handleLike() {
     if (!profile) {
@@ -507,6 +563,33 @@ export function PostCard({
             </button>
             {menuOpen && (
               <div className="post-dropdown">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleQuotePost();
+                  }}
+                >
+                  Citar no meu perfil
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setShareOpen(true);
+                  }}
+                >
+                  Compartilhar post
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void handleQuickDownload();
+                  }}
+                >
+                  Baixar no dispositivo
+                </button>
                 <button type="button" onClick={() => void handleSave()}>
                   {post.saved_by_me ? "♥ Remover dos salvos" : "♧ Salvar post"}
                 </button>
@@ -628,6 +711,53 @@ export function PostCard({
           </div>
         )}
 
+        {post.video_url && (
+          <div className="post-media">
+            <video
+              className="post-video"
+              src={post.video_url}
+              controls
+              playsInline
+              preload="metadata"
+            />
+          </div>
+        )}
+
+        {post.quoted_post && (
+          <Link
+            href={`/p/${post.quoted_post.id}`}
+            className="quoted-post-card"
+          >
+            <div className="quoted-post-author">
+              <img
+                className="avatar-xs"
+                src={post.quoted_post.author.avatar_url || DEFAULT_AVATAR_URL}
+                alt={post.quoted_post.author.display_name}
+              />
+              <strong>{post.quoted_post.author.display_name}</strong>
+              <span>@{post.quoted_post.author.handle}</span>
+              <time dateTime={post.quoted_post.created_at}>
+                · {formatRelativeTime(post.quoted_post.created_at)}
+              </time>
+            </div>
+            {post.quoted_post.content && (
+              <p className="quoted-post-body">
+                {renderFormattedText(post.quoted_post.content)}
+              </p>
+            )}
+            {post.quoted_post.image_urls.length > 0 && (
+              <div className="quoted-post-media-row">
+                {post.quoted_post.image_urls.slice(0, 2).map((url, idx) => (
+                  <img key={idx} src={url} alt="" className="quoted-post-thumb" />
+                ))}
+              </div>
+            )}
+            {post.quoted_post.video_url && (
+              <span className="quoted-post-video-tag">Post com vídeo</span>
+            )}
+          </Link>
+        )}
+
         {post.poll && (
           <div className="poll-card">
             {post.poll.options.map((opt) => {
@@ -695,22 +825,76 @@ export function PostCard({
 
           <button
             type="button"
+            className="action inline-icon-text"
+            onClick={handleQuotePost}
+            title="Citar este post no seu perfil"
+          >
+            <QuoteIcon size={14} /> Citar
+          </button>
+
+          <button
+            type="button"
             className={`action ${post.saved_by_me ? "liked" : ""}`}
             onClick={() => void handleSave()}
           >
             {post.saved_by_me ? "♥ Salvo" : "♧ Salvar"}
+          </button>
+
+          <button
+            type="button"
+            className="action inline-icon-text"
+            onClick={() => setShareOpen(true)}
+            title="Enviar na DM ou em outros aplicativos"
+          >
+            <ShareIcon size={14} /> Compartilhar
+          </button>
+
+          <button
+            type="button"
+            className="action inline-icon-text"
+            disabled={downloading}
+            onClick={() => void handleQuickDownload()}
+            title="Baixar post no dispositivo"
+          >
+            <DownloadIcon size={14} /> {downloading ? "..." : "Baixar"}
           </button>
         </div>
 
         {commentsOpen && (
           <>
             <form className="comment-box" onSubmit={handleAddComment}>
-              <input
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                maxLength={400}
-                placeholder="Escreva um comentário fofo..."
-              />
+              <div className="mention-input-host">
+                <input
+                  ref={commentInputRef}
+                  value={commentText}
+                  onChange={(e) => {
+                    setCommentText(e.target.value);
+                    setCommentCursor(e.target.selectionStart);
+                  }}
+                  onClick={(e) => setCommentCursor((e.target as HTMLInputElement).selectionStart)}
+                  onKeyUp={(e) => setCommentCursor((e.target as HTMLInputElement).selectionStart)}
+                  maxLength={400}
+                  placeholder="Escreva um comentário fofo... (@ para marcar)"
+                />
+                <MentionAutocomplete
+                  value={commentText}
+                  cursorPos={commentCursor}
+                  viewerId={profile?.id}
+                  onSelect={(nextValue, nextCursor) => {
+                    const clipped = nextValue.slice(0, 400);
+                    setCommentText(clipped);
+                    const pos = Math.min(nextCursor, clipped.length);
+                    setCommentCursor(pos);
+                    setTimeout(() => {
+                      const el = commentInputRef.current;
+                      if (el) {
+                        el.focus();
+                        el.setSelectionRange(pos, pos);
+                      }
+                    }, 0);
+                  }}
+                />
+              </div>
               <button
                 type="submit"
                 className="soft-btn"
@@ -770,7 +954,7 @@ export function PostCard({
                             Em resposta a @{parentAuthorHandle}
                           </div>
                         )}
-                        <div style={{ marginTop: 2 }}>{c.content}</div>
+                        <div style={{ marginTop: 2 }}>{renderFormattedText(c.content)}</div>
                         <div className="comment-actions-row">
                           <button
                             type="button"
@@ -810,13 +994,39 @@ export function PostCard({
                         className="comment-reply-form"
                         onSubmit={(e) => void handleAddReply(e, c)}
                       >
-                        <input
-                          value={replyText}
-                          onChange={(e) => setReplyText(e.target.value)}
-                          maxLength={400}
-                          autoFocus
-                          placeholder={`Responder para @${c.author.handle}...`}
-                        />
+                        <div className="mention-input-host">
+                          <input
+                            ref={replyInputRef}
+                            value={replyText}
+                            onChange={(e) => {
+                              setReplyText(e.target.value);
+                              setReplyCursor(e.target.selectionStart);
+                            }}
+                            onClick={(e) => setReplyCursor((e.target as HTMLInputElement).selectionStart)}
+                            onKeyUp={(e) => setReplyCursor((e.target as HTMLInputElement).selectionStart)}
+                            maxLength={400}
+                            autoFocus
+                            placeholder={`Responder para @${c.author.handle}...`}
+                          />
+                          <MentionAutocomplete
+                            value={replyText}
+                            cursorPos={replyCursor}
+                            viewerId={profile?.id}
+                            onSelect={(nextValue, nextCursor) => {
+                              const clipped = nextValue.slice(0, 400);
+                              setReplyText(clipped);
+                              const pos = Math.min(nextCursor, clipped.length);
+                              setReplyCursor(pos);
+                              setTimeout(() => {
+                                const el = replyInputRef.current;
+                                if (el) {
+                                  el.focus();
+                                  el.setSelectionRange(pos, pos);
+                                }
+                              }, 0);
+                            }}
+                          />
+                        </div>
                         <button
                           type="submit"
                           className="soft-btn"
@@ -920,6 +1130,9 @@ export function PostCard({
             </form>
           </div>
         </div>
+      )}
+      {shareOpen && (
+        <SharePostModal post={post} onClose={() => setShareOpen(false)} />
       )}
     </div>
   );

@@ -34,8 +34,10 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={`${nunito.variable} ${dmSans.variable}`}>
       <body>
-        <SpatialBackground />
-        <MimiProvider>{children}</MimiProvider>
+        <MimiProvider>
+          <SpatialBackground />
+          {children}
+        </MimiProvider>
       </body>
     </html>
   );

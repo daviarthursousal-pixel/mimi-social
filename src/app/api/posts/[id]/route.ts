@@ -6,7 +6,7 @@ import {
   parseJsonBody,
   recordApiMetric,
 } from "@/lib/api-server";
-import { hydratePosts } from "@/lib/feed-data";
+import { fetchSinglePost } from "@/lib/feed-data";
 import { extractHashtags, MAX_POST_LENGTH } from "@/lib/format";
 
 export async function GET(
@@ -22,53 +22,15 @@ export async function GET(
     }
 
     const { supabase, user } = await createApiContext(request);
-    const { data: row, error } = await supabase
-      .from("posts")
-      .select(
-        `
-        id,
-        author_id,
-        content,
-        image_urls,
-        hashtags,
-        has_poll,
-        edited_at,
-        created_at,
-        author:profiles!posts_author_id_fkey (
-          id,
-          handle,
-          display_name,
-          avatar_url
-        )
-      `
-      )
-      .eq("id", id)
-      .maybeSingle();
+    const post = await fetchSinglePost(supabase, id, user?.id ?? null);
 
-    if (error) {
-      recordApiMetric("posts.get", "error", startedAt);
-      return jsonError(error.message, 500, "post_fetch_failed");
-    }
-    if (!row) {
+    if (!post) {
       recordApiMetric("posts.get", "client_error", startedAt);
       return jsonError("Post não encontrado.", 404, "not_found");
     }
 
-    const hydrated = await hydratePosts(
-      supabase,
-      [
-        {
-          post: row as unknown as Parameters<typeof hydratePosts>[1][number]["post"],
-          feed_item_id: `post-${row.id}`,
-          sort_time: row.created_at,
-          reposted_by: null,
-        },
-      ],
-      user?.id ?? null
-    );
-
     recordApiMetric("posts.get", "success", startedAt);
-    return jsonOk({ post: hydrated[0] ?? null });
+    return jsonOk({ post });
   } catch (err) {
     recordApiMetric("posts.get", "error", startedAt);
     return jsonError(

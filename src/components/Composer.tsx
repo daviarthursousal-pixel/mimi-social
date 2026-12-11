@@ -9,16 +9,20 @@ import {
   MAX_POST_IMAGES,
   MAX_POST_LENGTH,
   validateImageFile,
+  validateVideoFile,
 } from "@/lib/format";
-import { uploadMediaFile } from "@/lib/storage";
+import { uploadMediaFile, uploadPostVideoFile } from "@/lib/storage";
+import { fetchSinglePost } from "@/lib/feed-data";
 import { useMimi } from "@/components/MimiContext";
 import { EmojiKaomojiPicker } from "@/components/EmojiKaomojiPicker";
+import { MentionAutocomplete } from "@/components/MentionAutocomplete";
 import {
   FlowerIcon,
   ImageIcon,
   PencilIcon,
   SmileIcon,
   SparkleIcon,
+  VideoIcon,
 } from "@/components/MimiIcons";
 import type { PollDuration } from "@/types/database";
 
@@ -37,14 +41,20 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
     showToast,
     pendingDraft,
     setPendingDraft,
+    quotingPost,
+    setQuotingPost,
   } = useMimi();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const emojiWrapRef = useRef<HTMLDivElement>(null);
 
   const [text, setText] = useState("");
+  const [cursorPos, setCursorPos] = useState<number | null>(null);
   const [images, setImages] = useState<PendingImage[]>([]);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
   const [pollDuration, setPollDuration] = useState<PollDuration>("24h");
@@ -53,13 +63,27 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.location.search.includes("compose=1")
-    ) {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("compose") === "1") {
       setTimeout(() => textareaRef.current?.focus(), 120);
     }
-  }, []);
+    const quoteId = params.get("quote");
+    if (quoteId && !quotingPost) {
+      fetchSinglePost(supabase, quoteId, profile?.id ?? null).then((post) => {
+        if (post) {
+          setQuotingPost(post);
+          setTimeout(() => textareaRef.current?.focus(), 140);
+        }
+      });
+    }
+  }, [profile?.id, quotingPost, setQuotingPost, supabase]);
+
+  useEffect(() => {
+    if (quotingPost) {
+      setTimeout(() => textareaRef.current?.focus(), 80);
+    }
+  }, [quotingPost]);
 
   useEffect(() => {
     if (!emojiOpen) return;
@@ -104,14 +128,22 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
     images.forEach((img) => {
       if (img.file) URL.revokeObjectURL(img.previewUrl);
     });
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
     setText("");
+    setCursorPos(null);
     setImages([]);
+    setVideoFile(null);
+    setVideoPreviewUrl(null);
+    setQuotingPost(null);
     setPollOpen(false);
     setPollOptions(["", ""]);
     setPollDuration("24h");
     setEmojiOpen(false);
     setActiveDraftId(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (videoInputRef.current) videoInputRef.current.value = "";
   }
 
   function handleSelectImages(e: React.ChangeEvent<HTMLInputElement>) {
@@ -120,6 +152,11 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
 
     if (pollOpen) {
       showToast("Remova a enquete para anexar fotos");
+      e.target.value = "";
+      return;
+    }
+    if (videoFile) {
+      showToast("Remova o vídeo para anexar fotos");
       e.target.value = "";
       return;
     }
@@ -164,9 +201,45 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
     });
   }
 
+  function handleSelectVideo(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (pollOpen) {
+      showToast("Remova a enquete para anexar um vídeo");
+      return;
+    }
+    if (images.length > 0) {
+      showToast("Remova as fotos para anexar um vídeo");
+      return;
+    }
+
+    const err = validateVideoFile(file);
+    if (err) {
+      showToast(err);
+      return;
+    }
+
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
+    setVideoFile(file);
+    setVideoPreviewUrl(URL.createObjectURL(file));
+  }
+
+  function removeVideo() {
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
+    setVideoFile(null);
+    setVideoPreviewUrl(null);
+    if (videoInputRef.current) videoInputRef.current.value = "";
+  }
+
   function togglePoll() {
-    if (!pollOpen && images.length > 0) {
-      showToast("Cada post aceita ou fotos ou uma enquete");
+    if (!pollOpen && (images.length > 0 || videoFile)) {
+      showToast("Cada post aceita fotos, vídeo ou uma enquete");
       return;
     }
     setPollOpen((v) => !v);
@@ -277,25 +350,36 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
       }
     }
 
-    if (!trimmed && images.length === 0 && !pollOpen) {
-      showToast("Escreva algo, escolha uma foto ou crie uma enquete");
+    if (!trimmed && images.length === 0 && !videoFile && !pollOpen && !quotingPost) {
+      showToast("Escreva algo, escolha foto/vídeo, cite um post ou crie uma enquete");
       return;
     }
 
     setBusy(true);
     try {
       const imageUrls = await resolveImageUrls(profile.id);
+      const uploadedVideoUrl = videoFile
+        ? await uploadPostVideoFile(supabase, profile.id, videoFile)
+        : null;
       const hashtags = extractHashtags(trimmed);
+
+      const insertPayload: Record<string, unknown> = {
+        author_id: profile.id,
+        content: trimmed,
+        image_urls: imageUrls,
+        hashtags,
+        has_poll: pollOpen,
+      };
+      if (uploadedVideoUrl) {
+        insertPayload.video_url = uploadedVideoUrl;
+      }
+      if (quotingPost) {
+        insertPayload.quoted_post_id = quotingPost.id;
+      }
 
       const { data: postRow, error: postErr } = await supabase
         .from("posts")
-        .insert({
-          author_id: profile.id,
-          content: trimmed,
-          image_urls: imageUrls,
-          hashtags,
-          has_poll: pollOpen,
-        })
+        .insert(insertPayload)
         .select("id")
         .single();
 
@@ -394,15 +478,85 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
             src={profile.avatar_url || DEFAULT_AVATAR_URL}
             alt={profile.display_name}
           />
-          <textarea
-            ref={textareaRef}
-            id="postInput"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="O que está florescendo por aí?"
-            maxLength={MAX_POST_LENGTH}
-          />
+          <div className="compose-input-wrap">
+            <textarea
+              ref={textareaRef}
+              id="postInput"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setCursorPos(e.target.selectionStart);
+              }}
+              onClick={(e) => setCursorPos((e.target as HTMLTextAreaElement).selectionStart)}
+              onKeyUp={(e) => setCursorPos((e.target as HTMLTextAreaElement).selectionStart)}
+              onSelect={(e) => setCursorPos((e.target as HTMLTextAreaElement).selectionStart)}
+              placeholder={
+                quotingPost
+                  ? `Responda ao post de @${quotingPost.author.handle} no seu perfil...`
+                  : "O que está florescendo por aí? Use @ para marcar alguém"
+              }
+              maxLength={MAX_POST_LENGTH}
+            />
+            <MentionAutocomplete
+              value={text}
+              cursorPos={cursorPos}
+              viewerId={profile.id}
+              onSelect={(nextValue, nextCursor) => {
+                const clipped = nextValue.slice(0, MAX_POST_LENGTH);
+                setText(clipped);
+                const pos = Math.min(nextCursor, clipped.length);
+                setCursorPos(pos);
+                setTimeout(() => {
+                  const el = textareaRef.current;
+                  if (el) {
+                    el.focus();
+                    el.setSelectionRange(pos, pos);
+                  }
+                }, 0);
+              }}
+            />
+          </div>
         </div>
+
+        {quotingPost && (
+          <div className="quoted-post-card composer-quote-preview">
+            <div className="quoted-post-head">
+              <div className="quoted-post-author">
+                <img
+                  className="avatar-xs"
+                  src={quotingPost.author.avatar_url || DEFAULT_AVATAR_URL}
+                  alt={quotingPost.author.display_name}
+                />
+                <strong>{quotingPost.author.display_name}</strong>
+                <span>@{quotingPost.author.handle}</span>
+              </div>
+              <button
+                type="button"
+                className="comment-delete"
+                onClick={() => setQuotingPost(null)}
+              >
+                Remover quote
+              </button>
+            </div>
+            {quotingPost.content && (
+              <p className="quoted-post-body">{quotingPost.content}</p>
+            )}
+          </div>
+        )}
+
+        {videoPreviewUrl && (
+          <div className="composer-video-preview">
+            <video src={videoPreviewUrl} controls playsInline className="post-video" />
+            <button
+              type="button"
+              className="thumb-remove"
+              aria-label="Remover vídeo"
+              onClick={removeVideo}
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         {images.length > 0 && (
           <div className="composer-grid">
@@ -518,6 +672,22 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
             multiple
             hidden
             onChange={handleSelectImages}
+          />
+
+          <label
+            className={`tool-btn inline-icon-text ${videoFile ? "active" : ""}`}
+            htmlFor="videoFile"
+            style={{ cursor: "pointer" }}
+          >
+            <VideoIcon size={15} /> {videoFile ? "Vídeo (1/1)" : "Vídeo"}
+          </label>
+          <input
+            ref={videoInputRef}
+            id="videoFile"
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime"
+            hidden
+            onChange={handleSelectVideo}
           />
 
           <div className="emoji-wrap" ref={emojiWrapRef}>

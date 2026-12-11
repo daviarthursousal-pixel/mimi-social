@@ -94,6 +94,35 @@ export function validateImageFile(file: File): string | null {
   return null;
 }
 
+export function validateVideoFile(file: File): string | null {
+  if (!ALLOWED_VIDEO_TYPES.has(file.type)) {
+    return "Use apenas vídeos MP4, WebM ou MOV.";
+  }
+  if (file.size > MAX_VIDEO_BYTES) {
+    return `O vídeo "${file.name}" precisa ter menos de 50 MB.`;
+  }
+  return null;
+}
+
+export function extractMentions(text: string): string[] {
+  const matches = text.match(/(?:^|[^a-zA-Z0-9._])@([a-zA-Z0-9._]{3,24})/g) ?? [];
+  const unique = new Set<string>();
+  for (const raw of matches) {
+    const atIdx = raw.indexOf("@");
+    const clean = raw.slice(atIdx + 1).toLowerCase();
+    if (/^[a-z0-9._]{3,24}$/.test(clean)) {
+      unique.add(clean);
+    }
+  }
+  return Array.from(unique);
+}
+
+export function textMentionsHandle(text: string, handle: string): boolean {
+  if (!text || !handle) return false;
+  const clean = handle.toLowerCase();
+  return extractMentions(text).includes(clean);
+}
+
 export function validateDmMediaFile(
   file: File
 ): { kind: "image" | "video" } | { error: string } {

@@ -68,7 +68,7 @@ const ENDPOINT_GROUPS: Array<{
   {
     title: "Feed e Posts",
     description:
-      "Leitura pública respeitando bloqueios via RLS e publicação com texto, até 4 imagens ou enquetes.",
+      "Leitura pública respeitando bloqueios via RLS e publicação com texto, imagens, vídeo, quote post ou enquetes.",
     endpoints: [
       {
         method: "GET",
@@ -83,7 +83,7 @@ const ENDPOINT_GROUPS: Array<{
         auth: "Obrigatória",
         summary: "Publica novo post",
         details:
-          "Body: { content?, image_urls?, poll?: { options, duration }, draft_id? }.",
+          "Body: { content?, image_urls?, video_url?, quoted_post_id?, poll?: { options, duration }, draft_id? }.",
       },
       {
         method: "GET",
@@ -310,7 +310,7 @@ const ENDPOINT_GROUPS: Array<{
         path: "/api/notifications",
         auth: "Obrigatória",
         summary: "Lista notificações e unread_count",
-        details: "Cobre tipos like, comment, reply, repost e follow.",
+        details: "Cobre tipos like, comment, reply, repost, quote, mention e follow.",
       },
       {
         method: "PATCH",
@@ -363,7 +363,7 @@ const ENDPOINT_GROUPS: Array<{
         auth: "Obrigatória",
         summary: "Upload multipart de imagem ou vídeo",
         details:
-          "FormData: file + folder ('posts' | 'avatars' | 'covers' | 'dm'). Imagens até 5 MB; vídeos DM até 50 MB.",
+          "FormData: file + folder ('posts' | 'avatars' | 'covers' | 'dm'). Imagens até 5 MB; vídeos em posts e DM até 50 MB.",
       },
     ],
   },

@@ -137,10 +137,12 @@ curl "https://mimi-social.vercel.app/api/posts?tab=latest"
 Cria um novo post (exige autenticação).
 
 - **Regras**:
-  - `content`: até 600 caracteres (hashtags `#tag` são extraídas automaticamente).
+  - `content`: até 600 caracteres (hashtags `#tag` e menções `@handle` são detectadas automaticamente).
   - `image_urls`: até 4 URLs válidas.
+  - `video_url`: URL de vídeo enviada via `/api/media/upload` (`folder="posts"`, até 50 MB).
+  - `quoted_post_id` (opcional): UUID de um post existente citado como resposta no próprio perfil.
   - `poll`: objeto `{ "options": ["Sim", "Não"], "duration": "24h" | "3d" | "7d" | "none" }` (2 a 4 opções, até 60 chars cada).
-  - **Restrição**: um post aceita **ou** `image_urls` **ou** `poll`, nunca ambos ao mesmo tempo.
+  - **Restrição**: um post aceita **ou** `image_urls`, **ou** `video_url`, **ou** `poll`, nunca combinados entre si.
   - `draft_id` (opcional): UUID de um rascunho a ser removido após a publicação.
 
 ```bash
@@ -220,7 +222,7 @@ Todas exigem autenticação.
 
 Exigem autenticação.
 
-- **`GET /api/notifications`**: lista as últimas 50 notificações (`like`, `comment`, `reply`, `repost`, `follow`) e retorna `unread_count`.
+- **`GET /api/notifications`**: lista as últimas 50 notificações (`like`, `comment`, `reply`, `repost`, `quote`, `mention`, `follow`) e retorna `unread_count`.
 - **`PATCH /api/notifications`**: marca todas as notificações não lidas como lidas (ou apenas os UUIDs enviados em `{ "ids": ["..."] }`).
 
 ---
@@ -254,7 +256,7 @@ Envia arquivos para o bucket público `media` do Supabase Storage (exige autenti
   - `folder`: `posts` (padrão), `avatars`, `covers` ou `dm`.
 - **Limites**:
   - Imagens (`JPG`, `PNG`, `WebP`, `GIF`): até 5 MB em todas as pastas.
-  - Vídeos (`MP4`, `WebM`, `MOV`): até 50 MB na pasta `dm` (após executar `0004_dm_media.sql`).
+  - Vídeos (`MP4`, `WebM`, `MOV`): até 50 MB nas pastas `posts` e `dm` (após executar `0004_dm_media.sql` e `0005_social_v2.sql`).
 - **Resposta `201`**:
 
 ```json
@@ -276,4 +278,4 @@ As chamadas em tempo real não passam por HTTP stateless: elas operam ponto a po
 
 - **Canal de entrada por usuário**: `mimi-call-inbox-<userId>` recebe eventos `call:invite` em qualquer página do app.
 - **Canal da sala da chamada**: `mimi-call-room-<callId>` troca `call:accept`, `call:reject`, `call:busy`, `call:hangup`, `call:media-state`, `webrtc:offer`, `webrtc:answer` e `webrtc:ice`.
-- **Áudio e tela**: o compartilhamento de tela captura apenas vídeo (`audio: false`, com exclusão da aba do site e áudio do sistema quando suportado pelo navegador) e suporta tela cheia, janela flutuante (`PiP`) e execução em segundo plano.
+- **Áudio e tela**: o compartilhamento de tela captura apenas vídeo (`audio: false`, com exclusão da aba do site e áudio do sistema quando suportado pelo navegador), inclui fallback automático para navegadores móveis, troca de câmera frontal/traseira e suporta tela cheia, janela flutuante (`PiP`) e execução em segundo plano.

@@ -122,6 +122,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   const [micMuted, setMicMuted] = useState(false);
   const [camEnabled, setCamEnabled] = useState(false);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [screenSharing, setScreenSharing] = useState(false);
   const [remoteHasVideo, setRemoteHasVideo] = useState(false);
   const [peerState, setPeerState] = useState<PeerMediaState>({
@@ -765,19 +766,39 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   const requestCleanScreenStream = useCallback(async (): Promise<MediaStream> => {
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      throw new Error("Este navegador não suporta compartilhamento de tela.");
+      throw new Error(
+        "Este navegador móvel não libera captura de tela nativa. Use Chrome/Edge no Android ou ative a câmera traseira na chamada."
+      );
     }
     const displayOptions: ExtendedDisplayMediaOptions = {
-      video: true,
+      video: { frameRate: { ideal: 24, max: 30 } },
       audio: false,
       selfBrowserSurface: "exclude",
       systemAudio: "exclude",
       suppressLocalAudioPlayback: true,
       surfaceSwitching: "include",
     };
-    const displayStream = await navigator.mediaDevices.getDisplayMedia(
-      displayOptions
-    );
+
+    let displayStream: MediaStream;
+    try {
+      displayStream = await navigator.mediaDevices.getDisplayMedia(
+        displayOptions
+      );
+    } catch (err) {
+      // Mobile browsers often reject desktop-only display constraints (TypeError / OverconstrainedError)
+      if (
+        err instanceof TypeError ||
+        (err instanceof DOMException && err.name === "OverconstrainedError")
+      ) {
+        displayStream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: false,
+        });
+      } else {
+        throw err;
+      }
+    }
+
     // Guarantee zero site/system audio tracks are retained or sent
     displayStream.getAudioTracks().forEach((track) => {
       track.stop();
@@ -1131,6 +1152,41 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     syncVideoElements,
   ]);
 
+  const flipCamera = useCallback(async () => {
+    const localStream = localStreamRef.current;
+    const pc = pcRef.current;
+    if (!localStream || !camEnabled) return;
+
+    const nextMode = facingMode === "user" ? "environment" : "user";
+    try {
+      const nextStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: nextMode } },
+        audio: false,
+      });
+      const nextTrack = nextStream.getVideoTracks()[0];
+      if (!nextTrack) return;
+
+      localStream.getVideoTracks().forEach((oldTrack) => {
+        oldTrack.stop();
+        localStream.removeTrack(oldTrack);
+      });
+      localStream.addTrack(nextTrack);
+      setFacingMode(nextMode);
+
+      if (!screenSharing && pc) {
+        const videoSender = pc
+          .getSenders()
+          .find((s) => s.track?.kind === "video" || s.track === null);
+        if (videoSender) {
+          await videoSender.replaceTrack(nextTrack);
+        }
+      }
+      syncVideoElements();
+    } catch (err) {
+      showToast(describeMediaError(err));
+    }
+  }, [camEnabled, facingMode, screenSharing, showToast, syncVideoElements]);
+
   const toggleScreenShare = useCallback(async () => {
     if (screenSharing) {
       await stopScreenShareInternal();
@@ -1458,6 +1514,17 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                   )}
                   <span>Câmera</span>
                 </button>
+
+                {camEnabled && !screenSharing && (
+                  <button
+                    type="button"
+                    className="call-ctrl-btn"
+                    onClick={() => void flipCamera()}
+                    title="Alternar entre câmera frontal e traseira (celular)"
+                  >
+                    <span>Virar câm.</span>
+                  </button>
+                )}
 
                 <button
                   type="button"

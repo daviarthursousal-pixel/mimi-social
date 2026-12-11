@@ -9,6 +9,7 @@ import type {
   PostView,
   Profile,
   ProfileStats,
+  QuotedPostView,
   RecommendedProfile,
   TrendingTag,
 } from "@/types/database";
@@ -18,11 +19,20 @@ interface RawPostRow {
   author_id: string;
   content: string;
   image_urls: string[];
+  video_url?: string | null;
+  quoted_post_id?: string | null;
   hashtags: string[];
   has_poll: boolean;
   edited_at: string | null;
   created_at: string;
   author: Pick<Profile, "id" | "handle" | "display_name" | "avatar_url"> | null;
+}
+
+export function isMissingV2PostColumnError(
+  error: { message?: string | null } | null | undefined,
+): boolean {
+  const msg = (error?.message ?? "").toLowerCase();
+  return msg.includes("video_url") || msg.includes("quoted_post_id");
 }
 
 export async function hydratePosts(
@@ -164,6 +174,81 @@ export async function hydratePosts(
     }
   }
 
+  const quotedIds = Array.from(
+    new Set(
+      rawItems
+        .map((item) => item.post.quoted_post_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0),
+    ),
+  );
+
+  const quotedById = new Map<string, QuotedPostView>();
+  if (quotedIds.length > 0) {
+    const quotedRes = await supabase
+      .from("posts")
+      .select(
+        `
+        id,
+        author_id,
+        content,
+        image_urls,
+        video_url,
+        created_at,
+        author:profiles!posts_author_id_fkey (
+          id,
+          handle,
+          display_name,
+          avatar_url
+        )
+      `,
+      )
+      .in("id", quotedIds);
+
+    const rows = isMissingV2PostColumnError(quotedRes.error)
+      ? (
+          await supabase
+            .from("posts")
+            .select(
+              `
+              id,
+              author_id,
+              content,
+              image_urls,
+              created_at,
+              author:profiles!posts_author_id_fkey (
+                id,
+                handle,
+                display_name,
+                avatar_url
+              )
+            `,
+            )
+            .in("id", quotedIds)
+        ).data
+      : quotedRes.data;
+
+    for (const q of (rows ?? []) as unknown as Array<{
+      id: string;
+      author_id: string;
+      content: string;
+      image_urls: string[] | null;
+      video_url?: string | null;
+      created_at: string;
+      author: QuotedPostView["author"] | null;
+    }>) {
+      if (!q.author) continue;
+      quotedById.set(q.id, {
+        id: q.id,
+        author_id: q.author_id,
+        content: q.content,
+        image_urls: q.image_urls ?? [],
+        video_url: q.video_url ?? null,
+        created_at: q.created_at,
+        author: q.author,
+      });
+    }
+  }
+
   return rawItems
     .filter((item) => item.post.author !== null)
     .map((item) => {
@@ -175,12 +260,16 @@ export async function hydratePosts(
         count: 0,
         repostedByMe: false,
       };
+      const quotedId = item.post.quoted_post_id ?? null;
       return {
         id: item.post.id,
         feed_item_id: item.feed_item_id,
         author_id: item.post.author_id,
         content: item.post.content,
         image_urls: item.post.image_urls ?? [],
+        video_url: item.post.video_url ?? null,
+        quoted_post_id: quotedId,
+        quoted_post: quotedId ? (quotedById.get(quotedId) ?? null) : null,
         hashtags: item.post.hashtags ?? [],
         has_poll: item.post.has_poll,
         edited_at: item.post.edited_at,
@@ -199,7 +288,7 @@ export async function hydratePosts(
     });
 }
 
-const POST_SELECT = `
+export const LEGACY_POST_SELECT = `
   id,
   author_id,
   content,
@@ -215,6 +304,61 @@ const POST_SELECT = `
     avatar_url
   )
 `;
+
+export const POST_SELECT = `
+  id,
+  author_id,
+  content,
+  image_urls,
+  video_url,
+  quoted_post_id,
+  hashtags,
+  has_poll,
+  edited_at,
+  created_at,
+  author:profiles!posts_author_id_fkey (
+    id,
+    handle,
+    display_name,
+    avatar_url
+  )
+`;
+
+async function queryWithPostFallback<T>(
+  run: (selectCols: string) => PromiseLike<{ data: T | null; error: { message?: string | null } | null }>,
+): Promise<T | null> {
+  const res = await run(POST_SELECT);
+  if (isMissingV2PostColumnError(res.error)) {
+    const legacy = await run(LEGACY_POST_SELECT);
+    return legacy.data;
+  }
+  return res.data;
+}
+
+export async function fetchSinglePost(
+  supabase: SupabaseClient,
+  postId: string,
+  viewerId: string | null,
+): Promise<PostView | null> {
+  const row = await queryWithPostFallback((cols) =>
+    supabase.from("posts").select(cols).eq("id", postId).maybeSingle(),
+  );
+  if (!row) return null;
+  const typed = row as unknown as RawPostRow;
+  const hydrated = await hydratePosts(
+    supabase,
+    [
+      {
+        post: typed,
+        feed_item_id: `single-${typed.id}`,
+        sort_time: typed.created_at,
+        reposted_by: null,
+      },
+    ],
+    viewerId,
+  );
+  return hydrated[0] ?? null;
+}
 
 export async function fetchFeedPage(
   supabase: SupabaseClient,
@@ -237,33 +381,35 @@ export async function fetchFeedPage(
       ...(followsData ?? []).map((f) => f.following_id),
     ];
 
-    let postsQuery = supabase
-      .from("posts")
-      .select(POST_SELECT)
-      .in("author_id", followedIds)
-      .order("created_at", { ascending: false })
-      .limit(PAGE_SIZE + 1);
-
-    let repostsQuery = supabase
-      .from("post_reposts")
-      .select(
-        `
-        created_at,
-        user_id,
-        reposter:profiles!post_reposts_user_id_fkey (id, handle, display_name),
-        post:posts!post_reposts_post_id_fkey (${POST_SELECT})
-      `
-      )
-      .in("user_id", followedIds)
-      .order("created_at", { ascending: false })
-      .limit(PAGE_SIZE + 1);
-
-    if (cursor) {
-      postsQuery = postsQuery.lt("created_at", cursor);
-      repostsQuery = repostsQuery.lt("created_at", cursor);
-    }
-
-    const [postsRes, repostsRes] = await Promise.all([postsQuery, repostsQuery]);
+    const [postsData, repostsData] = await Promise.all([
+      queryWithPostFallback((cols) => {
+        let q = supabase
+          .from("posts")
+          .select(cols)
+          .in("author_id", followedIds)
+          .order("created_at", { ascending: false })
+          .limit(PAGE_SIZE + 1);
+        if (cursor) q = q.lt("created_at", cursor);
+        return q;
+      }),
+      queryWithPostFallback((cols) => {
+        let q = supabase
+          .from("post_reposts")
+          .select(
+            `
+            created_at,
+            user_id,
+            reposter:profiles!post_reposts_user_id_fkey (id, handle, display_name),
+            post:posts!post_reposts_post_id_fkey (${cols})
+          `,
+          )
+          .in("user_id", followedIds)
+          .order("created_at", { ascending: false })
+          .limit(PAGE_SIZE + 1);
+        if (cursor) q = q.lt("created_at", cursor);
+        return q;
+      }),
+    ]);
 
     const merged: Array<{
       post: RawPostRow;
@@ -272,7 +418,7 @@ export async function fetchFeedPage(
       reposted_by: Pick<Profile, "id" | "handle" | "display_name"> | null;
     }> = [];
 
-    for (const p of (postsRes.data ?? []) as unknown as RawPostRow[]) {
+    for (const p of (postsData ?? []) as unknown as RawPostRow[]) {
       merged.push({
         post: p,
         feed_item_id: `post-${p.id}`,
@@ -281,7 +427,7 @@ export async function fetchFeedPage(
       });
     }
 
-    for (const r of (repostsRes.data ?? []) as unknown as Array<{
+    for (const r of (repostsData ?? []) as unknown as Array<{
       created_at: string;
       user_id: string;
       reposter: Pick<Profile, "id" | "handle" | "display_name"> | null;
@@ -314,11 +460,13 @@ export async function fetchFeedPage(
     const offset = cursor ? Math.max(0, Number.parseInt(cursor, 10) || 0) : 0;
     const windowSize = 120;
 
-    const { data } = await supabase
-      .from("posts")
-      .select(POST_SELECT)
-      .order("created_at", { ascending: false })
-      .limit(windowSize);
+    const data = await queryWithPostFallback((cols) =>
+      supabase
+        .from("posts")
+        .select(cols)
+        .order("created_at", { ascending: false })
+        .limit(windowSize),
+    );
 
     const rows = (data ?? []) as unknown as RawPostRow[];
     const hydrated = await hydratePosts(
@@ -360,17 +508,17 @@ export async function fetchFeedPage(
   }
 
   // latest
-  let query = supabase
-    .from("posts")
-    .select(POST_SELECT)
-    .order("created_at", { ascending: false })
-    .limit(PAGE_SIZE + 1);
-
-  if (cursor) {
-    query = query.lt("created_at", cursor);
-  }
-
-  const { data } = await query;
+  const data = await queryWithPostFallback((cols) => {
+    let query = supabase
+      .from("posts")
+      .select(cols)
+      .order("created_at", { ascending: false })
+      .limit(PAGE_SIZE + 1);
+    if (cursor) {
+      query = query.lt("created_at", cursor);
+    }
+    return query;
+  });
   const rows = (data ?? []) as unknown as RawPostRow[];
   const hasMore = rows.length > PAGE_SIZE;
   const slice = rows.slice(0, PAGE_SIZE);
@@ -453,23 +601,25 @@ export async function fetchSavedPosts(
   viewerId: string,
   cursor: string | null = null
 ): Promise<{ items: PostView[]; nextCursor: string | null }> {
-  let query = supabase
-    .from("saved_posts")
-    .select(
-      `
-      created_at,
-      post:posts!saved_posts_post_id_fkey (${POST_SELECT})
-    `
-    )
-    .eq("user_id", viewerId)
-    .order("created_at", { ascending: false })
-    .limit(PAGE_SIZE + 1);
+  const data = await queryWithPostFallback((cols) => {
+    let query = supabase
+      .from("saved_posts")
+      .select(
+        `
+        created_at,
+        post:posts!saved_posts_post_id_fkey (${cols})
+      `,
+      )
+      .eq("user_id", viewerId)
+      .order("created_at", { ascending: false })
+      .limit(PAGE_SIZE + 1);
 
-  if (cursor) {
-    query = query.lt("created_at", cursor);
-  }
+    if (cursor) {
+      query = query.lt("created_at", cursor);
+    }
 
-  const { data } = await query;
+    return query;
+  });
   const rows = (data ?? []) as unknown as Array<{
     created_at: string;
     post: RawPostRow | null;
@@ -540,24 +690,26 @@ export async function fetchExploreData(
     }));
   }
 
-  let postsQuery = supabase
-    .from("posts")
-    .select(POST_SELECT)
-    .order("created_at", { ascending: false })
-    .limit(PAGE_SIZE + 1);
+  const postRows = await queryWithPostFallback((cols) => {
+    let postsQuery = supabase
+      .from("posts")
+      .select(cols)
+      .order("created_at", { ascending: false })
+      .limit(PAGE_SIZE + 1);
 
-  if (cursor) {
-    postsQuery = postsQuery.lt("created_at", cursor);
-  }
+    if (cursor) {
+      postsQuery = postsQuery.lt("created_at", cursor);
+    }
 
-  if (cleanTag) {
-    postsQuery = postsQuery.contains("hashtags", [cleanTag]);
-  } else if (q) {
-    const pattern = `%${q}%`;
-    postsQuery = postsQuery.ilike("content", pattern);
-  }
+    if (cleanTag) {
+      postsQuery = postsQuery.contains("hashtags", [cleanTag]);
+    } else if (q) {
+      const pattern = `%${q}%`;
+      postsQuery = postsQuery.ilike("content", pattern);
+    }
 
-  const { data: postRows } = await postsQuery;
+    return postsQuery;
+  });
   const rows = (postRows ?? []) as unknown as RawPostRow[];
   const hasMore = rows.length > PAGE_SIZE;
   const slice = rows.slice(0, PAGE_SIZE);
@@ -615,7 +767,7 @@ export async function fetchProfileBundle(
     };
   }
 
-  const [statsRes, followRes, blockRes, postsRes, repostsRes] =
+  const [statsRes, followRes, blockRes, postsData, repostsData] =
     await Promise.all([
       supabase.rpc("get_profile_stats", { target_user_id: profile.id }),
       viewerId && viewerId !== profile.id
@@ -634,23 +786,27 @@ export async function fetchProfileBundle(
             .eq("blocked_id", profile.id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
-      supabase
-        .from("posts")
-        .select(POST_SELECT)
-        .eq("author_id", profile.id)
-        .order("created_at", { ascending: false })
-        .limit(40),
-      supabase
-        .from("post_reposts")
-        .select(
-          `
-          created_at,
-          post:posts!post_reposts_post_id_fkey (${POST_SELECT})
-        `
-        )
-        .eq("user_id", profile.id)
-        .order("created_at", { ascending: false })
-        .limit(40),
+      queryWithPostFallback((cols) =>
+        supabase
+          .from("posts")
+          .select(cols)
+          .eq("author_id", profile.id)
+          .order("created_at", { ascending: false })
+          .limit(40),
+      ),
+      queryWithPostFallback((cols) =>
+        supabase
+          .from("post_reposts")
+          .select(
+            `
+            created_at,
+            post:posts!post_reposts_post_id_fkey (${cols})
+          `,
+          )
+          .eq("user_id", profile.id)
+          .order("created_at", { ascending: false })
+          .limit(40),
+      ),
     ]);
 
   const rawStats = Array.isArray(statsRes.data)
@@ -666,7 +822,7 @@ export async function fetchProfileBundle(
 
   const posts = await hydratePosts(
     supabase,
-    ((postsRes.data ?? []) as unknown as RawPostRow[]).map((p) => ({
+    ((postsData ?? []) as unknown as RawPostRow[]).map((p) => ({
       post: p,
       feed_item_id: `profile-post-${p.id}`,
       sort_time: p.created_at,
@@ -675,7 +831,7 @@ export async function fetchProfileBundle(
     viewerId
   );
 
-  const repostRows = (repostsRes.data ?? []) as unknown as Array<{
+  const repostRows = (repostsData ?? []) as unknown as Array<{
     created_at: string;
     post: RawPostRow | null;
   }>;

@@ -4,7 +4,11 @@ import {
   jsonOk,
   recordApiMetric,
 } from "@/lib/api-server";
-import { uploadDmMediaFile, uploadMediaFile } from "@/lib/storage";
+import {
+  uploadDmMediaFile,
+  uploadMediaFile,
+  uploadPostVideoFile,
+} from "@/lib/storage";
 
 export async function POST(request: Request) {
   const startedAt = performance.now();
@@ -42,6 +46,12 @@ export async function POST(request: Request) {
         mediaType: uploaded.mediaType,
         folder,
       }, 201);
+    }
+
+    if (folder === "posts" && file.type.startsWith("video/")) {
+      const url = await uploadPostVideoFile(supabase, user.id, file);
+      recordApiMetric("media.upload", "success", startedAt);
+      return jsonOk({ url, mediaType: "video", folder }, 201);
     }
 
     const url = await uploadMediaFile(supabase, user.id, folder, file);

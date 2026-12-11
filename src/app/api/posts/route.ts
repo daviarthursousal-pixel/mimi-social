@@ -6,7 +6,7 @@ import {
   parseJsonBody,
   recordApiMetric,
 } from "@/lib/api-server";
-import { fetchFeedPage, hydratePosts } from "@/lib/feed-data";
+import { fetchFeedPage, fetchSinglePost } from "@/lib/feed-data";
 import {
   computePollExpiresAt,
   extractHashtags,
@@ -65,6 +65,8 @@ export async function POST(request: Request) {
     const body = await parseJsonBody<{
       content?: string;
       image_urls?: unknown;
+      video_url?: unknown;
+      quoted_post_id?: unknown;
       poll?: { options?: unknown; duration?: PollDuration };
       draft_id?: string;
     }>(request);
@@ -101,6 +103,34 @@ export async function POST(request: Request) {
       );
     }
 
+    const rawVideo = body.video_url;
+    const videoUrl =
+      typeof rawVideo === "string" && rawVideo.trim().length > 0
+        ? rawVideo.trim()
+        : null;
+    if (videoUrl && !isSafeMediaUrl(videoUrl)) {
+      recordApiMetric("posts.create", "client_error", startedAt);
+      return jsonError("URL de vídeo inválida.", 400, "validation_error");
+    }
+    if (videoUrl && imageUrls.length > 0) {
+      recordApiMetric("posts.create", "client_error", startedAt);
+      return jsonError(
+        "Cada post aceita imagens ou vídeo, nunca ambos.",
+        400,
+        "validation_error"
+      );
+    }
+
+    const rawQuotedId = body.quoted_post_id;
+    const quotedPostId =
+      typeof rawQuotedId === "string" && isUuid(rawQuotedId)
+        ? rawQuotedId
+        : null;
+    if (rawQuotedId !== undefined && rawQuotedId !== null && !quotedPostId) {
+      recordApiMetric("posts.create", "client_error", startedAt);
+      return jsonError("quoted_post_id inválido.", 400, "validation_error");
+    }
+
     const hasPollInput = Boolean(body.poll && typeof body.poll === "object");
     const pollOptions =
       hasPollInput && Array.isArray(body.poll?.options)
@@ -117,10 +147,10 @@ export async function POST(request: Request) {
         : "24h";
 
     if (hasPollInput) {
-      if (imageUrls.length > 0) {
+      if (imageUrls.length > 0 || videoUrl) {
         recordApiMetric("posts.create", "client_error", startedAt);
         return jsonError(
-          "Cada post aceita ou imagens ou uma enquete, nunca ambos.",
+          "Cada post aceita mídia (imagens/vídeo) ou uma enquete, nunca ambos.",
           400,
           "validation_error"
         );
@@ -143,43 +173,30 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!content && imageUrls.length === 0 && !hasPollInput) {
+    if (!content && imageUrls.length === 0 && !videoUrl && !hasPollInput && !quotedPostId) {
       recordApiMetric("posts.create", "client_error", startedAt);
       return jsonError(
-        "Informe texto, imagens ou uma enquete para publicar.",
+        "Informe texto, imagens, vídeo, quote ou enquete para publicar.",
         400,
         "validation_error"
       );
     }
 
     const hashtags = extractHashtags(content);
+    const insertPayload: Record<string, unknown> = {
+      author_id: user.id,
+      content,
+      image_urls: imageUrls,
+      hashtags,
+      has_poll: hasPollInput,
+    };
+    if (videoUrl) insertPayload.video_url = videoUrl;
+    if (quotedPostId) insertPayload.quoted_post_id = quotedPostId;
+
     const { data: postRow, error: postErr } = await supabase
       .from("posts")
-      .insert({
-        author_id: user.id,
-        content,
-        image_urls: imageUrls,
-        hashtags,
-        has_poll: hasPollInput,
-      })
-      .select(
-        `
-        id,
-        author_id,
-        content,
-        image_urls,
-        hashtags,
-        has_poll,
-        edited_at,
-        created_at,
-        author:profiles!posts_author_id_fkey (
-          id,
-          handle,
-          display_name,
-          avatar_url
-        )
-      `
-      )
+      .insert(insertPayload)
+      .select("id")
       .single();
 
     if (postErr || !postRow) {
@@ -232,21 +249,10 @@ export async function POST(request: Request) {
         .eq("author_id", user.id);
     }
 
-    const hydrated = await hydratePosts(
-      supabase,
-      [
-        {
-          post: postRow as unknown as Parameters<typeof hydratePosts>[1][number]["post"],
-          feed_item_id: `post-${postRow.id}`,
-          sort_time: postRow.created_at,
-          reposted_by: null,
-        },
-      ],
-      user.id
-    );
+    const post = await fetchSinglePost(supabase, postRow.id, user.id);
 
     recordApiMetric("posts.create", "success", startedAt);
-    return jsonOk({ post: hydrated[0] ?? postRow }, 201);
+    return jsonOk({ post }, 201);
   } catch (err) {
     recordApiMetric("posts.create", "error", startedAt);
     return jsonError(

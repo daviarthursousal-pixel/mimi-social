@@ -709,3 +709,68 @@ export function MinimizeIcon({ size = 15, className = "" }: IconProps) {
     </svg>
   );
 }
+
+export function ShareIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <circle cx="18" cy="5.5" r="2.7" fill="#ffeef6" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="6" cy="12" r="2.7" fill="#ffeef6" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="18" cy="18.5" r="2.7" fill="#ffeef6" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M8.5 10.7 15.4 6.8M8.5 13.3l6.9 3.9"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function DownloadIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 4.5v10m0 0-3.8-3.8M12 14.5l3.8-3.8M4.5 17.5v1a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function QuoteIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M4.8 6.5h6v5.2a4.8 4.8 0 0 1-3.8 4.7M13.6 6.5h6v5.2a4.8 4.8 0 0 1-3.8 4.7"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

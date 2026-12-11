@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { validateDmMediaFile, validateImageFile } from "@/lib/format";
+import {
+  validateDmMediaFile,
+  validateImageFile,
+  validateVideoFile,
+} from "@/lib/format";
 
 export async function uploadMediaFile(
   supabase: SupabaseClient,
@@ -30,6 +34,38 @@ export async function uploadMediaFile(
 
   if (error) {
     throw new Error(`Falha ao enviar imagem: ${error.message}`);
+  }
+
+  const { data } = supabase.storage.from("media").getPublicUrl(filePath);
+  return data.publicUrl;
+}
+
+export async function uploadPostVideoFile(
+  supabase: SupabaseClient,
+  userId: string,
+  file: File
+): Promise<string> {
+  const validationError = validateVideoFile(file);
+  if (validationError) {
+    throw new Error(validationError);
+  }
+
+  const ext = file.name.split(".").pop()?.toLowerCase() || "mp4";
+  const safeExt = ["mp4", "webm", "mov"].includes(ext) ? ext : "mp4";
+  const filePath = `${userId}/posts/${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}.${safeExt}`;
+
+  const { error } = await supabase.storage
+    .from("media")
+    .upload(filePath, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: file.type,
+    });
+
+  if (error) {
+    throw new Error(`Falha ao enviar vídeo: ${error.message}`);
   }
 
   const { data } = supabase.storage.from("media").getPublicUrl(filePath);

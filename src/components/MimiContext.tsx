@@ -10,7 +10,8 @@ import React, {
   useState,
 } from "react";
 import { createClient, hasSupabaseEnv } from "@/lib/supabase/client";
-import type { DraftView, Profile } from "@/types/database";
+import { textMentionsHandle } from "@/lib/format";
+import type { DraftView, PostView, Profile } from "@/types/database";
 import { AuthModal, OnboardingModal } from "@/components/AuthModal";
 import { CallProvider } from "@/components/CallContext";
 
@@ -110,7 +111,12 @@ interface MimiContextValue {
   openLightbox: (url: string) => void;
   pendingDraft: DraftView | null;
   setPendingDraft: (draft: DraftView | null) => void;
+  quotingPost: PostView | null;
+  setQuotingPost: (post: PostView | null) => void;
   signOut: () => Promise<void>;
+  fastMode: boolean;
+  setFastMode: (enabled: boolean) => void;
+  toggleFastMode: () => void;
   theme: ThemeMode;
   toggleTheme: () => void;
   setThemeMode: (mode: ThemeMode) => void;
@@ -120,6 +126,35 @@ interface MimiContextValue {
 }
 
 const MimiContext = createContext<MimiContextValue | null>(null);
+
+function playDmMentionChime(): void {
+  if (typeof window === "undefined" || typeof AudioContext === "undefined") {
+    return;
+  }
+  try {
+    const ctx = new AudioContext();
+    const now = ctx.currentTime;
+    const notes = [587.33, 880]; // D5 -> A5 soft pastel chime
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+      gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.3);
+    });
+    setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 900);
+  } catch {
+    // Ignore autoplay restrictions before user gesture
+  }
+}
 
 export function MimiProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
@@ -131,10 +166,12 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
   const [authTab, setAuthTab] = useState<"login" | "signup">("login");
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<DraftView | null>(null);
+  const [quotingPost, setQuotingPost] = useState<PostView | null>(null);
   const [toastMsg, setToastMsg] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("light");
+  const [fastMode, setFastModeState] = useState(false);
   const [gradient, setGradient] = useState<GradientConfig>(
     LIGHT_GRADIENT_PRESETS[0]
   );
@@ -145,6 +182,7 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     const savedTheme = window.localStorage.getItem("mimi_theme");
     const initialTheme: ThemeMode = savedTheme === "dark" ? "dark" : "light";
     setTheme(initialTheme);
+    setFastModeState(window.localStorage.getItem("mimi_fast_mode") === "1");
 
     const savedGradRaw = window.localStorage.getItem("mimi_gradient");
     if (savedGradRaw) {
@@ -172,16 +210,28 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  // Apply theme & gradient CSS variables to root document
+  // Apply theme, fastMode & gradient CSS variables to root document
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     root.dataset.theme = theme;
+    root.dataset.fastMode = fastMode ? "1" : "0";
     root.style.setProperty("--bg-grad-1", gradient.grad1);
     root.style.setProperty("--bg-grad-2", gradient.grad2);
     root.style.setProperty("--bg-grad-3", gradient.grad3);
     root.style.setProperty("--bg-angle", `${gradient.angle}deg`);
-  }, [theme, gradient]);
+  }, [theme, fastMode, gradient]);
+
+  const setFastMode = useCallback((enabled: boolean) => {
+    setFastModeState(enabled);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("mimi_fast_mode", enabled ? "1" : "0");
+    }
+  }, []);
+
+  const toggleFastMode = useCallback(() => {
+    setFastMode(!fastMode);
+  }, [fastMode, setFastMode]);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setTheme(mode);
@@ -418,7 +468,20 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
           table: "direct_messages",
           filter: `recipient_id=eq.${profile.id}`,
         },
-        () => {
+        (payload) => {
+          if (payload.eventType === "INSERT") {
+            const incoming = payload.new as {
+              content?: string;
+              recipient_id?: string;
+            } | null;
+            if (
+              incoming?.recipient_id === profile.id &&
+              typeof incoming.content === "string" &&
+              textMentionsHandle(incoming.content, profile.handle)
+            ) {
+              playDmMentionChime();
+            }
+          }
           void refreshUnreadDmCount();
         }
       )
@@ -428,7 +491,7 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
       void supabase.removeChannel(notifChannel);
       void supabase.removeChannel(dmChannel);
     };
-  }, [profile?.id, supabase, refreshUnreadCount, refreshUnreadDmCount]);
+  }, [profile?.id, profile?.handle, supabase, refreshUnreadCount, refreshUnreadDmCount]);
 
   const openAuthModal = useCallback((tab: "login" | "signup" = "login") => {
     setAuthTab(tab);
@@ -464,7 +527,12 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
         openLightbox: (url) => setLightboxUrl(url),
         pendingDraft,
         setPendingDraft,
+        quotingPost,
+        setQuotingPost,
         signOut,
+        fastMode,
+        setFastMode,
+        toggleFastMode,
         theme,
         toggleTheme,
         setThemeMode,

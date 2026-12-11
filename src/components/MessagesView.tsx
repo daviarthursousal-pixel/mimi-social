@@ -8,6 +8,7 @@ import {
   DEFAULT_AVATAR_URL,
   formatRelativeTime,
   isSafeMediaUrl,
+  textMentionsHandle,
   validateDmMediaFile,
 } from "@/lib/format";
 import {
@@ -24,6 +25,7 @@ import { uploadDmMediaFile } from "@/lib/storage";
 import { useMimi } from "@/components/MimiContext";
 import { useCall } from "@/components/CallContext";
 import { EmojiKaomojiPicker } from "@/components/EmojiKaomojiPicker";
+import { MentionAutocomplete } from "@/components/MentionAutocomplete";
 import { useSpatialTilt } from "@/components/SpatialScene";
 import {
   EnvelopeIcon,
@@ -41,6 +43,25 @@ interface PendingDmAttachment {
   file: File;
   previewUrl: string;
   mediaType: "image" | "video";
+}
+
+function renderDmText(content: string) {
+  const parts = content.split(/(@[a-zA-Z0-9._]{2,24})/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("@") && part.length > 2) {
+      const handle = part.slice(1).toLowerCase();
+      return (
+        <Link
+          key={idx}
+          href={`/u/${encodeURIComponent(handle)}`}
+          className="mention"
+        >
+          {part}
+        </Link>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
 }
 
 export function MessagesView() {
@@ -75,6 +96,7 @@ export function MessagesView() {
   const [missingSchema, setMissingSchema] = useState(false);
 
   const [draftText, setDraftText] = useState("");
+  const [dmCursorPos, setDmCursorPos] = useState<number | null>(null);
   const [attachment, setAttachment] = useState<PendingDmAttachment | null>(
     null
   );
@@ -682,12 +704,25 @@ export function MessagesView() {
                         const mine = msg.sender_id === profile?.id;
                         const hasValidMedia =
                           msg.media_url && isSafeMediaUrl(msg.media_url);
+                        const mentionsMe =
+                          !mine &&
+                          Boolean(profile?.handle) &&
+                          textMentionsHandle(msg.content, profile!.handle);
                         return (
                           <div
                             key={msg.id}
                             className={`dm-bubble-row ${mine ? "mine" : "theirs"}`}
                           >
-                            <div className={`dm-bubble ${mine ? "mine" : "theirs"}`}>
+                            <div
+                              className={`dm-bubble ${mine ? "mine" : "theirs"} ${
+                                mentionsMe ? "mentioned" : ""
+                              }`}
+                            >
+                              {mentionsMe && (
+                                <span className="dm-mention-badge">
+                                  Mencionou você
+                                </span>
+                              )}
                               {hasValidMedia && msg.media_type === "image" && (
                                 <button
                                   type="button"
@@ -712,7 +747,11 @@ export function MessagesView() {
                                   className="dm-media-video"
                                 />
                               )}
-                              {msg.content && <div>{msg.content}</div>}
+                              {msg.content && (
+                                <div className="dm-msg-text">
+                                  {renderDmText(msg.content)}
+                                </div>
+                              )}
                               <div className="dm-bubble-meta">
                                 <span>{formatRelativeTime(msg.created_at)}</span>
                                 {mine && (
@@ -822,13 +861,39 @@ export function MessagesView() {
                       </div>
                     </div>
 
-                    <input
-                      ref={dmInputRef}
-                      value={draftText}
-                      onChange={(e) => setDraftText(e.target.value)}
-                      maxLength={MAX_DM_LENGTH}
-                      placeholder={`Escreva para @${activePartner.handle}...`}
-                    />
+                    <div className="mention-input-host dm-input-host">
+                      <MentionAutocomplete
+                        value={draftText}
+                        cursorPos={dmCursorPos}
+                        viewerId={profile?.id}
+                        placement="top"
+                        onSelect={(nextValue, nextCursor) => {
+                          const clipped = nextValue.slice(0, MAX_DM_LENGTH);
+                          setDraftText(clipped);
+                          const pos = Math.min(nextCursor, clipped.length);
+                          setDmCursorPos(pos);
+                          setTimeout(() => {
+                            const el = dmInputRef.current;
+                            if (el) {
+                              el.focus();
+                              el.setSelectionRange(pos, pos);
+                            }
+                          }, 0);
+                        }}
+                      />
+                      <input
+                        ref={dmInputRef}
+                        value={draftText}
+                        onChange={(e) => {
+                          setDraftText(e.target.value);
+                          setDmCursorPos(e.target.selectionStart);
+                        }}
+                        onClick={(e) => setDmCursorPos((e.target as HTMLInputElement).selectionStart)}
+                        onKeyUp={(e) => setDmCursorPos((e.target as HTMLInputElement).selectionStart)}
+                        maxLength={MAX_DM_LENGTH}
+                        placeholder={`Escreva para @${activePartner.handle}... (@ para marcar)`}
+                      />
+                    </div>
                     <button
                       type="submit"
                       className="primary-btn"

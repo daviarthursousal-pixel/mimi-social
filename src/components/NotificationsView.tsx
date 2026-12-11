@@ -15,6 +15,8 @@ function describeNotification(n: NotificationView): string {
   if (n.type === "comment") return "comentou no seu post";
   if (n.type === "reply") return "respondeu ao seu comentário";
   if (n.type === "repost") return "repostou o seu post";
+  if (n.type === "quote") return "citou o seu post no perfil";
+  if (n.type === "mention") return "mencionou você";
   return "começou a seguir você";
 }
 

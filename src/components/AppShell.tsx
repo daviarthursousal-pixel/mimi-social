@@ -46,6 +46,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     theme,
     toggleTheme,
     setThemeMode,
+    fastMode,
+    toggleFastMode,
     gradient,
     updateGradient,
     resetGradient,
@@ -253,6 +255,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </button>
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      className={`fast-mode-row ${fastMode ? "active" : ""}`}
+                      onClick={toggleFastMode}
+                    >
+                      <div>
+                        <strong>Modo rápido</strong>
+                        <span>Desativa animações 3D e efeitos pesados</span>
+                      </div>
+                      <span className="fast-mode-pill">
+                        {fastMode ? "Ativo" : "Desligado"}
+                      </span>
+                    </button>
 
                     <div className="appearance-label">Degradês prontos</div>
                     <div className="preset-grid">
