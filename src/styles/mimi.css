@@ -2978,6 +2978,15 @@ a {
   width: min(320px, calc(100vw - 24px));
 }
 
+.call-overlay.theater-fullscreen {
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+}
+
 .call-card {
   background: var(--glass-strong);
   border: 1px solid var(--glass-border);
@@ -2986,6 +2995,31 @@ a {
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.call-overlay.theater-fullscreen .call-card,
+.call-card:fullscreen {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: 0;
+}
+
+.call-overlay.theater-fullscreen .call-stage,
+.call-card:fullscreen .call-stage,
+.call-stage:fullscreen {
+  flex: 1 1 0%;
+  height: auto;
+  min-height: 0;
+}
+
+.call-card:fullscreen .call-pip-wrap,
+.call-overlay.theater-fullscreen .call-pip-wrap {
+  width: min(240px, 28vw);
+  right: 18px;
+  bottom: 18px;
 }
 
 .call-header {
@@ -2995,6 +3029,21 @@ a {
   justify-content: space-between;
   gap: 10px;
   border-bottom: 1px solid var(--line);
+}
+
+.call-header-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.call-head-btn {
+  padding: 5px 9px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .call-header-user {
@@ -3031,6 +3080,31 @@ a {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+
+.call-stage-fs-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(18, 12, 24, 0.72);
+  color: #fff;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 0.15s, transform 0.15s;
+}
+
+.call-stage-fs-btn:hover {
+  background: rgba(223, 99, 150, 0.85);
+  transform: translateY(-1px);
 }
 
 .call-remote-video {
@@ -3101,6 +3175,25 @@ a {
   color: #fff;
   font-size: 9px;
   font-weight: 800;
+}
+
+.call-pip-fs-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 7px;
+  background: rgba(15, 10, 20, 0.72);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.15s;
+}
+
+.call-pip-fs-btn:hover {
+  background: rgba(223, 99, 150, 0.85);
 }
 
 .call-controls {

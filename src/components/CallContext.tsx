@@ -15,8 +15,10 @@ import { DEFAULT_AVATAR_URL } from "@/lib/format";
 import type { DmProfileSummary } from "@/lib/dm-data";
 import { useMimi } from "@/components/MimiContext";
 import {
+  MaximizeIcon,
   MicIcon,
   MicOffIcon,
+  MinimizeIcon,
   PhoneIcon,
   PhoneOffIcon,
   ScreenShareIcon,
@@ -105,6 +107,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<CallMode>("audio");
   const [partner, setPartner] = useState<DmProfileSummary | null>(null);
   const [minimized, setMinimized] = useState(false);
+  const [theaterFullscreen, setTheaterFullscreen] = useState(false);
+  const [browserFullscreenTarget, setBrowserFullscreenTarget] = useState<
+    "card" | "stage" | null
+  >(null);
   const [elapsedSec, setElapsedSec] = useState(0);
 
   const [micMuted, setMicMuted] = useState(false);
@@ -132,6 +138,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
+  const callCardRef = useRef<HTMLDivElement>(null);
+  const callStageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     statusRef.current = status;
@@ -211,12 +219,95 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     setStatus("idle");
     setPartner(null);
     setMinimized(false);
+    setTheaterFullscreen(false);
+    setBrowserFullscreenTarget(null);
     setMicMuted(false);
     setCamEnabled(false);
     setScreenSharing(false);
     setRemoteHasVideo(false);
     setPeerState({ micMuted: false, camEnabled: false, screenSharing: false });
+
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
   }, [supabase]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    function handleFullscreenChange() {
+      const fsEl = document.fullscreenElement;
+      if (!fsEl) {
+        setBrowserFullscreenTarget(null);
+      } else if (fsEl === callCardRef.current) {
+        setBrowserFullscreenTarget("card");
+      } else if (fsEl === callStageRef.current) {
+        setBrowserFullscreenTarget("stage");
+      }
+    }
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
+  const toggleCallFullscreen = useCallback(async () => {
+    setMinimized(false);
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+      setTheaterFullscreen(false);
+      return;
+    }
+    if (theaterFullscreen) {
+      setTheaterFullscreen(false);
+      return;
+    }
+    const cardEl = callCardRef.current;
+    if (cardEl?.requestFullscreen) {
+      try {
+        await cardEl.requestFullscreen();
+        return;
+      } catch {
+        // Fallback to theater fullscreen below
+      }
+    }
+    setTheaterFullscreen(true);
+  }, [theaterFullscreen]);
+
+  const toggleStageFullscreen = useCallback(async () => {
+    setMinimized(false);
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+      setTheaterFullscreen(false);
+      return;
+    }
+    const stageEl = callStageRef.current;
+    if (stageEl?.requestFullscreen) {
+      try {
+        await stageEl.requestFullscreen();
+        return;
+      } catch {
+        // Fallback to theater fullscreen below
+      }
+    }
+    setTheaterFullscreen((v) => !v);
+  }, []);
+
+  const toggleLocalPreviewFullscreen = useCallback(async () => {
+    const vidEl = localVideoRef.current;
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    if (vidEl?.requestFullscreen) {
+      try {
+        await vidEl.requestFullscreen();
+        return;
+      } catch {
+        // Ignore if blocked
+      }
+    }
+    await toggleStageFullscreen();
+  }, [toggleStageFullscreen]);
 
   useEffect(() => {
     return () => {
@@ -988,11 +1079,13 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         status === "active") &&
         partner && (
           <div
-            className={`call-overlay ${minimized ? "minimized" : ""}`}
+            className={`call-overlay ${minimized ? "minimized" : ""} ${
+              theaterFullscreen ? "theater-fullscreen" : ""
+            }`}
             role="dialog"
             aria-label="Chamada em andamento"
           >
-            <div className="call-card">
+            <div className="call-card" ref={callCardRef}>
               <header className="call-header">
                 <div className="call-header-user">
                   <img
@@ -1017,18 +1110,49 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="soft-btn"
-                  style={{ padding: "5px 10px", fontSize: 11 }}
-                  onClick={() => setMinimized((v) => !v)}
-                >
-                  {minimized ? "Expandir" : "Minimizar"}
-                </button>
+                <div className="call-header-btns">
+                  <button
+                    type="button"
+                    className="soft-btn call-head-btn"
+                    title={
+                      browserFullscreenTarget === "card" || theaterFullscreen
+                        ? "Sair da tela cheia"
+                        : "Colocar chamada em tela cheia"
+                    }
+                    aria-label="Tela cheia da chamada"
+                    onClick={() => void toggleCallFullscreen()}
+                  >
+                    {browserFullscreenTarget === "card" || theaterFullscreen ? (
+                      <MinimizeIcon size={14} />
+                    ) : (
+                      <MaximizeIcon size={14} />
+                    )}
+                    <span>
+                      {browserFullscreenTarget === "card" || theaterFullscreen
+                        ? "Sair"
+                        : "Tela cheia"}
+                    </span>
+                  </button>
+                  {!theaterFullscreen && browserFullscreenTarget !== "card" && (
+                    <button
+                      type="button"
+                      className="soft-btn call-head-btn"
+                      onClick={() => setMinimized((v) => !v)}
+                    >
+                      {minimized ? "Expandir" : "Minimizar"}
+                    </button>
+                  )}
+                </div>
               </header>
 
               {!minimized && (
-                <div className="call-stage">
+                <div
+                  className="call-stage"
+                  ref={callStageRef}
+                  onDoubleClick={() => {
+                    if (showRemoteVideo) void toggleStageFullscreen();
+                  }}
+                >
                   <video
                     ref={remoteVideoRef}
                     autoPlay
@@ -1038,6 +1162,35 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                       showRemoteVideo ? "visible" : ""
                     }`}
                   />
+
+                  {showRemoteVideo && (
+                    <button
+                      type="button"
+                      className="call-stage-fs-btn"
+                      title={
+                        browserFullscreenTarget === "stage"
+                          ? "Sair da tela cheia"
+                          : peerState.screenSharing
+                          ? "Ver compartilhamento de tela em tela cheia"
+                          : "Ver vídeo em tela cheia"
+                      }
+                      aria-label="Tela cheia do vídeo ou compartilhamento de tela"
+                      onClick={() => void toggleStageFullscreen()}
+                    >
+                      {browserFullscreenTarget === "stage" ? (
+                        <MinimizeIcon size={14} />
+                      ) : (
+                        <MaximizeIcon size={14} />
+                      )}
+                      <span>
+                        {browserFullscreenTarget === "stage"
+                          ? "Sair da tela cheia"
+                          : peerState.screenSharing
+                          ? "Tela cheia (compartilhamento)"
+                          : "Tela cheia"}
+                      </span>
+                    </button>
+                  )}
 
                   {!showRemoteVideo && (
                     <div className="call-voice-avatar">
@@ -1067,6 +1220,19 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                           screenSharing ? "screen" : ""
                         }`}
                       />
+                      <button
+                        type="button"
+                        className="call-pip-fs-btn"
+                        title={
+                          screenSharing
+                            ? "Ver seu compartilhamento de tela em tela cheia"
+                            : "Ver sua câmera em tela cheia"
+                        }
+                        aria-label="Tela cheia da prévia local"
+                        onClick={() => void toggleLocalPreviewFullscreen()}
+                      >
+                        <MaximizeIcon size={12} />
+                      </button>
                       {screenSharing && (
                         <span className="call-pip-badge">Sua tela</span>
                       )}
