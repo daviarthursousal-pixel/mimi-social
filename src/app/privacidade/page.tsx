@@ -1,11 +1,16 @@
 import { InfoPage } from "@/components/InfoPage";
+import { CloudIcon } from "@/components/MimiIcons";
 
 export default function PrivacidadePage() {
   return (
     <InfoPage
-      title="Privacidade ☁️"
+      title={
+        <span className="inline-icon-text">
+          Privacidade <CloudIcon size={20} />
+        </span>
+      }
       subtitle="Como cuidamos dos seus dados no mimi."
-      icon="☁"
+      icon={<CloudIcon size={22} />}
       sections={[
         {
           heading: "Dados armazenados",

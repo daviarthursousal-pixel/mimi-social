@@ -1,11 +1,16 @@
 import { InfoPage } from "@/components/InfoPage";
+import { SparkleIcon } from "@/components/MimiIcons";
 
 export default function TermosPage() {
   return (
     <InfoPage
-      title="Termos de Uso ✨"
+      title={
+        <span className="inline-icon-text">
+          Termos de Uso <SparkleIcon size={20} />
+        </span>
+      }
       subtitle="Condições básicas para usar o mimi."
-      icon="✦"
+      icon={<SparkleIcon size={22} />}
       sections={[
         {
           heading: "Seu conteúdo é seu",

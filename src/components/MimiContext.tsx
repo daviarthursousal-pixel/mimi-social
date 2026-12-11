@@ -13,6 +13,87 @@ import { createClient, hasSupabaseEnv } from "@/lib/supabase/client";
 import type { DraftView, Profile } from "@/types/database";
 import { AuthModal, OnboardingModal } from "@/components/AuthModal";
 
+export type ThemeMode = "light" | "dark";
+
+export interface GradientConfig {
+  id: string;
+  label: string;
+  grad1: string;
+  grad2: string;
+  grad3: string;
+  angle: number;
+}
+
+export const LIGHT_GRADIENT_PRESETS: GradientConfig[] = [
+  {
+    id: "algodao-doce",
+    label: "Algodão doce",
+    grad1: "#ffe7f2",
+    grad2: "#f1eaff",
+    grad3: "#e5f9ef",
+    angle: 135,
+  },
+  {
+    id: "morango-leite",
+    label: "Morango & leite",
+    grad1: "#ffd8e8",
+    grad2: "#fff4ec",
+    grad3: "#ffe6d4",
+    angle: 140,
+  },
+  {
+    id: "lavanda-ceu",
+    label: "Lavanda & céu",
+    grad1: "#e8e2ff",
+    grad2: "#eef6ff",
+    grad3: "#fbe6f4",
+    angle: 125,
+  },
+  {
+    id: "menta-limao",
+    label: "Menta suave",
+    grad1: "#dff7ec",
+    grad2: "#f3f7ff",
+    grad3: "#fff3da",
+    angle: 150,
+  },
+];
+
+export const DARK_GRADIENT_PRESETS: GradientConfig[] = [
+  {
+    id: "noite-rosa",
+    label: "Noite rosa",
+    grad1: "#1a111c",
+    grad2: "#24162c",
+    grad3: "#141d26",
+    angle: 135,
+  },
+  {
+    id: "ameixa-veludo",
+    label: "Ameixa & veludo",
+    grad1: "#18101c",
+    grad2: "#2d1629",
+    grad3: "#1b142c",
+    angle: 145,
+  },
+  {
+    id: "ceu-meia-noite",
+    label: "Céu meia-noite",
+    grad1: "#0f1421",
+    grad2: "#1b1930",
+    grad3: "#251828",
+    angle: 130,
+  },
+  {
+    id: "floresta-noturna",
+    label: "Floresta noturna",
+    grad1: "#0f1918",
+    grad2: "#181e2c",
+    grad3: "#231626",
+    angle: 150,
+  },
+];
+
 interface MimiContextValue {
   profile: Profile | null;
   authLoading: boolean;
@@ -29,6 +110,12 @@ interface MimiContextValue {
   pendingDraft: DraftView | null;
   setPendingDraft: (draft: DraftView | null) => void;
   signOut: () => Promise<void>;
+  theme: ThemeMode;
+  toggleTheme: () => void;
+  setThemeMode: (mode: ThemeMode) => void;
+  gradient: GradientConfig;
+  updateGradient: (next: GradientConfig) => void;
+  resetGradient: () => void;
 }
 
 const MimiContext = createContext<MimiContextValue | null>(null);
@@ -46,6 +133,97 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
   const [toastMsg, setToastMsg] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [theme, setTheme] = useState<ThemeMode>("light");
+  const [gradient, setGradient] = useState<GradientConfig>(
+    LIGHT_GRADIENT_PRESETS[0]
+  );
+
+  // Hydrate saved theme & gradient from localStorage
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const savedTheme = window.localStorage.getItem("mimi_theme");
+    const initialTheme: ThemeMode = savedTheme === "dark" ? "dark" : "light";
+    setTheme(initialTheme);
+
+    const savedGradRaw = window.localStorage.getItem("mimi_gradient");
+    if (savedGradRaw) {
+      try {
+        const parsed = JSON.parse(savedGradRaw) as Partial<GradientConfig>;
+        if (parsed.grad1 && parsed.grad2 && parsed.grad3) {
+          setGradient({
+            id: parsed.id || "personalizado",
+            label: parsed.label || "Personalizado",
+            grad1: parsed.grad1,
+            grad2: parsed.grad2,
+            grad3: parsed.grad3,
+            angle: typeof parsed.angle === "number" ? parsed.angle : 135,
+          });
+          return;
+        }
+      } catch {
+        // Ignore malformed saved gradient
+      }
+    }
+    setGradient(
+      initialTheme === "dark"
+        ? DARK_GRADIENT_PRESETS[0]
+        : LIGHT_GRADIENT_PRESETS[0]
+    );
+  }, []);
+
+  // Apply theme & gradient CSS variables to root document
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.style.setProperty("--bg-grad-1", gradient.grad1);
+    root.style.setProperty("--bg-grad-2", gradient.grad2);
+    root.style.setProperty("--bg-grad-3", gradient.grad3);
+    root.style.setProperty("--bg-angle", `${gradient.angle}deg`);
+  }, [theme, gradient]);
+
+  const setThemeMode = useCallback((mode: ThemeMode) => {
+    setTheme(mode);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("mimi_theme", mode);
+    }
+    setGradient((prev) => {
+      const isLightPreset = LIGHT_GRADIENT_PRESETS.some((p) => p.id === prev.id);
+      const isDarkPreset = DARK_GRADIENT_PRESETS.some((p) => p.id === prev.id);
+      if (mode === "dark" && isLightPreset) {
+        const next = DARK_GRADIENT_PRESETS[0];
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem("mimi_gradient", JSON.stringify(next));
+        }
+        return next;
+      }
+      if (mode === "light" && isDarkPreset) {
+        const next = LIGHT_GRADIENT_PRESETS[0];
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem("mimi_gradient", JSON.stringify(next));
+        }
+        return next;
+      }
+      return prev;
+    });
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeMode(theme === "dark" ? "light" : "dark");
+  }, [theme, setThemeMode]);
+
+  const updateGradient = useCallback((next: GradientConfig) => {
+    setGradient(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("mimi_gradient", JSON.stringify(next));
+    }
+  }, []);
+
+  const resetGradient = useCallback(() => {
+    const def =
+      theme === "dark" ? DARK_GRADIENT_PRESETS[0] : LIGHT_GRADIENT_PRESETS[0];
+    updateGradient(def);
+  }, [theme, updateGradient]);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -265,7 +443,7 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setUnreadCount(0);
     setUnreadDmCount(0);
-    showToast("Até logo! Seu cantinho está guardado 🌷");
+    showToast("Até logo! Seu cantinho está guardado.");
   }, [supabase, showToast]);
 
   return (
@@ -286,6 +464,12 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
         pendingDraft,
         setPendingDraft,
         signOut,
+        theme,
+        toggleTheme,
+        setThemeMode,
+        gradient,
+        updateGradient,
+        resetGradient,
       }}
     >
       {children}

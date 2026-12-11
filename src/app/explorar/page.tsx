@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
 import { ExploreView } from "@/components/ExploreView";
+import { CompassIcon } from "@/components/MimiIcons";
 
 export default function ExplorePage() {
   return (
@@ -8,7 +9,10 @@ export default function ExplorePage() {
       <Suspense
         fallback={
           <div className="card empty">
-            <span>🌈</span>Carregando explorar...
+            <span>
+              <CompassIcon size={30} />
+            </span>
+            Carregando explorar...
           </div>
         }
       >

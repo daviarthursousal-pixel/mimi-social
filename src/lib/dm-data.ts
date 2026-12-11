@@ -22,16 +22,41 @@ export function isMissingDmTableError(
   );
 }
 
+export function isMissingDmMediaColumnError(
+  error: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!error) return false;
+  const msg = (error.message ?? "").toLowerCase();
+  return msg.includes("media_url") || msg.includes("media_type");
+}
+
 export async function fetchConversations(
   supabase: SupabaseClient,
   viewerId: string
 ): Promise<{ conversations: ConversationPreview[]; missingSchema: boolean }> {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("direct_messages")
-    .select("id, sender_id, recipient_id, content, read_at, created_at")
+    .select(
+      "id, sender_id, recipient_id, content, media_url, media_type, read_at, created_at"
+    )
     .or(`sender_id.eq.${viewerId},recipient_id.eq.${viewerId}`)
     .order("created_at", { ascending: false })
     .limit(300);
+
+  if (error && isMissingDmMediaColumnError(error)) {
+    const fallback = await supabase
+      .from("direct_messages")
+      .select("id, sender_id, recipient_id, content, read_at, created_at")
+      .or(`sender_id.eq.${viewerId},recipient_id.eq.${viewerId}`)
+      .order("created_at", { ascending: false })
+      .limit(300);
+    data = (fallback.data ?? []).map((row) => ({
+      ...row,
+      media_url: null,
+      media_type: null,
+    }));
+    error = fallback.error;
+  }
 
   if (error) {
     if (isMissingDmTableError(error)) {
@@ -95,14 +120,33 @@ export async function fetchThreadMessages(
   viewerId: string,
   partnerId: string
 ): Promise<{ messages: DirectMessageView[]; missingSchema: boolean }> {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("direct_messages")
-    .select("id, sender_id, recipient_id, content, read_at, created_at")
+    .select(
+      "id, sender_id, recipient_id, content, media_url, media_type, read_at, created_at"
+    )
     .or(
       `and(sender_id.eq.${viewerId},recipient_id.eq.${partnerId}),and(sender_id.eq.${partnerId},recipient_id.eq.${viewerId})`
     )
     .order("created_at", { ascending: true })
     .limit(200);
+
+  if (error && isMissingDmMediaColumnError(error)) {
+    const fallback = await supabase
+      .from("direct_messages")
+      .select("id, sender_id, recipient_id, content, read_at, created_at")
+      .or(
+        `and(sender_id.eq.${viewerId},recipient_id.eq.${partnerId}),and(sender_id.eq.${partnerId},recipient_id.eq.${viewerId})`
+      )
+      .order("created_at", { ascending: true })
+      .limit(200);
+    data = (fallback.data ?? []).map((row) => ({
+      ...row,
+      media_url: null,
+      media_type: null,
+    }));
+    error = fallback.error;
+  }
 
   if (error) {
     return {

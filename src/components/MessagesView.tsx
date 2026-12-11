@@ -4,21 +4,41 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { DEFAULT_AVATAR_URL, formatRelativeTime } from "@/lib/format";
+import {
+  DEFAULT_AVATAR_URL,
+  formatRelativeTime,
+  isSafeMediaUrl,
+  MIMI_EMOJIS,
+  validateDmMediaFile,
+} from "@/lib/format";
 import {
   fetchConversations,
   fetchDmPartnerByHandle,
   fetchThreadMessages,
+  isMissingDmMediaColumnError,
   isMissingDmTableError,
   markThreadAsRead,
   searchDmRecipients,
   type DmProfileSummary,
 } from "@/lib/dm-data";
+import { uploadDmMediaFile } from "@/lib/storage";
 import { useMimi } from "@/components/MimiContext";
 import { useSpatialTilt } from "@/components/SpatialScene";
+import {
+  EnvelopeIcon,
+  ImageIcon,
+  SmileIcon,
+  VideoIcon,
+} from "@/components/MimiIcons";
 import type { ConversationPreview, DirectMessageView } from "@/types/database";
 
 const MAX_DM_LENGTH = 1000;
+
+interface PendingDmAttachment {
+  file: File;
+  previewUrl: string;
+  mediaType: "image" | "video";
+}
 
 export function MessagesView() {
   const supabase = useMemo(() => createClient(), []);
@@ -29,12 +49,16 @@ export function MessagesView() {
     profile,
     authLoading,
     openAuthModal,
+    openLightbox,
     refreshUnreadDmCount,
     showToast,
   } = useMimi();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const threadEndRef = useRef<HTMLDivElement>(null);
+  const dmInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   const [conversations, setConversations] = useState<ConversationPreview[]>([]);
   const [activePartner, setActivePartner] = useState<DmProfileSummary | null>(
@@ -46,6 +70,10 @@ export function MessagesView() {
   const [missingSchema, setMissingSchema] = useState(false);
 
   const [draftText, setDraftText] = useState("");
+  const [attachment, setAttachment] = useState<PendingDmAttachment | null>(
+    null
+  );
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [sending, setSending] = useState(false);
 
   const [peopleQuery, setPeopleQuery] = useState("");
@@ -57,6 +85,21 @@ export function MessagesView() {
     activePartner?.id,
     messages.length,
   ]);
+
+  const clearAttachment = useCallback(() => {
+    setAttachment((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+    if (imageInputRef.current) imageInputRef.current.value = "";
+    if (videoInputRef.current) videoInputRef.current.value = "";
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (attachment) URL.revokeObjectURL(attachment.previewUrl);
+    };
+  }, [attachment]);
 
   const loadConversations = useCallback(async () => {
     if (!profile) {
@@ -74,6 +117,7 @@ export function MessagesView() {
     async (partner: DmProfileSummary) => {
       if (!profile) return;
       setActivePartner(partner);
+      setEmojiOpen(false);
       setLoadingThread(true);
       const res = await fetchThreadMessages(supabase, profile.id, partner.id);
       setMissingSchema((prev) => prev || res.missingSchema);
@@ -237,42 +281,128 @@ export function MessagesView() {
     refreshUnreadDmCount,
   ]);
 
+  function handleSelectMedia(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const check = validateDmMediaFile(file);
+    if ("error" in check) {
+      showToast(check.error);
+      e.target.value = "";
+      return;
+    }
+
+    clearAttachment();
+    setAttachment({
+      file,
+      previewUrl: URL.createObjectURL(file),
+      mediaType: check.kind,
+    });
+    setEmojiOpen(false);
+  }
+
+  function insertEmoji(emoji: string) {
+    const el = dmInputRef.current;
+    if (!el) {
+      setDraftText((prev) => (prev + emoji).slice(0, MAX_DM_LENGTH));
+      return;
+    }
+    const start = el.selectionStart ?? draftText.length;
+    const end = el.selectionEnd ?? draftText.length;
+    const next = (
+      draftText.slice(0, start) +
+      emoji +
+      draftText.slice(end)
+    ).slice(0, MAX_DM_LENGTH);
+    setDraftText(next);
+    setTimeout(() => {
+      el.focus();
+      const pos = Math.min(start + emoji.length, next.length);
+      el.setSelectionRange(pos, pos);
+    }, 0);
+  }
+
   async function handleSendMessage(e: React.FormEvent) {
     e.preventDefault();
     if (!profile || !activePartner || sending) return;
     const trimmed = draftText.trim();
-    if (!trimmed) return;
+    if (!trimmed && !attachment) return;
 
     setSending(true);
-    const { data, error } = await supabase
-      .from("direct_messages")
-      .insert({
+    try {
+      let mediaUrl: string | null = null;
+      let mediaType: "image" | "video" | null = null;
+
+      if (attachment) {
+        const uploaded = await uploadDmMediaFile(
+          supabase,
+          profile.id,
+          attachment.file
+        );
+        mediaUrl = uploaded.url;
+        mediaType = uploaded.mediaType;
+      }
+
+      const payload: {
+        sender_id: string;
+        recipient_id: string;
+        content: string;
+        media_url?: string | null;
+        media_type?: "image" | "video" | null;
+      } = {
         sender_id: profile.id,
         recipient_id: activePartner.id,
         content: trimmed,
-      })
-      .select("id, sender_id, recipient_id, content, read_at, created_at")
-      .single();
-    setSending(false);
+      };
 
-    if (error || !data) {
-      if (isMissingDmTableError(error)) {
-        setMissingSchema(true);
-        showToast(
-          "Execute a migração 0003_replies_and_dm.sql no Supabase primeiro."
-        );
-      } else {
-        showToast("Não foi possível enviar a mensagem para este usuário.");
+      if (mediaUrl && mediaType) {
+        payload.media_url = mediaUrl;
+        payload.media_type = mediaType;
       }
-      return;
-    }
 
-    const created = data as DirectMessageView;
-    setMessages((prev) =>
-      prev.some((m) => m.id === created.id) ? prev : [...prev, created]
-    );
-    setDraftText("");
-    void loadConversations();
+      const selectCols = mediaUrl
+        ? "id, sender_id, recipient_id, content, media_url, media_type, read_at, created_at"
+        : "id, sender_id, recipient_id, content, read_at, created_at";
+
+      const { data, error } = await supabase
+        .from("direct_messages")
+        .insert(payload)
+        .select(selectCols)
+        .single();
+
+      if (error || !data) {
+        if (isMissingDmTableError(error)) {
+          setMissingSchema(true);
+          showToast(
+            "Execute a migração 0003_replies_and_dm.sql no Supabase primeiro."
+          );
+        } else if (isMissingDmMediaColumnError(error)) {
+          showToast(
+            "Execute a migração 0004_dm_media.sql no Supabase para enviar imagens e vídeos nas DMs."
+          );
+        } else {
+          showToast("Não foi possível enviar a mensagem para este usuário.");
+        }
+        return;
+      }
+
+      const created = data as unknown as DirectMessageView;
+      setMessages((prev) =>
+        prev.some((m) => m.id === created.id) ? prev : [...prev, created]
+      );
+      setDraftText("");
+      clearAttachment();
+      setEmojiOpen(false);
+      void loadConversations();
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Erro ao enviar mídia na mensagem."
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   async function handleDeleteMessage(messageId: string) {
@@ -290,6 +420,13 @@ export function MessagesView() {
     void loadConversations();
   }
 
+  function formatConvoSnippet(msg: DirectMessageView): string {
+    if (msg.content.trim()) return msg.content;
+    if (msg.media_type === "video") return "[Vídeo]";
+    if (msg.media_type === "image") return "[Imagem]";
+    return "";
+  }
+
   return (
     <div ref={containerRef}>
       <div className="card-slot">
@@ -297,20 +434,25 @@ export function MessagesView() {
           <div className="welcome-copy">
             <h1>Mensagens privadas</h1>
             <p>
-              Converse diretamente com outras pessoas da comunidade em tempo real.
+              Converse diretamente com texto, emojis, imagens e vídeos em tempo
+              real.
             </p>
           </div>
           <div className="welcome-iso" aria-hidden="true">
             <div className="iso-layer l1" />
             <div className="iso-layer l2" />
-            <div className="iso-layer l3">✉</div>
+            <div className="iso-layer l3">
+              <EnvelopeIcon size={20} />
+            </div>
           </div>
         </div>
       </div>
 
       {!authLoading && !profile ? (
         <div className="card empty">
-          <span>✉</span>
+          <span>
+            <EnvelopeIcon size={30} />
+          </span>
           Entre na sua conta para enviar e receber mensagens privadas.
           <div style={{ marginTop: 14 }}>
             <button
@@ -327,9 +469,10 @@ export function MessagesView() {
           {missingSchema && (
             <div className="card dm-notice">
               A tabela <code>direct_messages</code> ainda não existe no Supabase.
-              Execute o arquivo <code>supabase/migrations/0003_replies_and_dm.sql</code>{" "}
-              no SQL Editor do Supabase para ativar mensagens privadas e respostas em
-              comentários.
+              Execute os arquivos{" "}
+              <code>supabase/migrations/0003_replies_and_dm.sql</code> e{" "}
+              <code>supabase/migrations/0004_dm_media.sql</code> no SQL Editor do
+              Supabase.
             </div>
           )}
 
@@ -427,7 +570,7 @@ export function MessagesView() {
                             <div className="dm-convo-bottom">
                               <span className="dm-convo-snippet">
                                 {previewPrefix}
-                                {convo.last_message.content}
+                                {formatConvoSnippet(convo.last_message)}
                               </span>
                               {convo.unread_count > 0 && (
                                 <span className="dm-unread-pill">
@@ -484,13 +627,39 @@ export function MessagesView() {
                     ) : (
                       messages.map((msg) => {
                         const mine = msg.sender_id === profile?.id;
+                        const hasValidMedia =
+                          msg.media_url && isSafeMediaUrl(msg.media_url);
                         return (
                           <div
                             key={msg.id}
                             className={`dm-bubble-row ${mine ? "mine" : "theirs"}`}
                           >
                             <div className={`dm-bubble ${mine ? "mine" : "theirs"}`}>
-                              <div>{msg.content}</div>
+                              {hasValidMedia && msg.media_type === "image" && (
+                                <button
+                                  type="button"
+                                  className="dm-media-img-btn"
+                                  onClick={() => openLightbox(msg.media_url!)}
+                                  aria-label="Ampliar imagem da mensagem"
+                                >
+                                  <img
+                                    src={msg.media_url!}
+                                    alt="Imagem enviada na conversa"
+                                    className="dm-media-img"
+                                    loading="lazy"
+                                  />
+                                </button>
+                              )}
+                              {hasValidMedia && msg.media_type === "video" && (
+                                <video
+                                  src={msg.media_url!}
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  className="dm-media-video"
+                                />
+                              )}
+                              {msg.content && <div>{msg.content}</div>}
                               <div className="dm-bubble-meta">
                                 <span>{formatRelativeTime(msg.created_at)}</span>
                                 {mine && (
@@ -514,17 +683,110 @@ export function MessagesView() {
                     <div ref={threadEndRef} />
                   </div>
 
+                  {attachment && (
+                    <div className="dm-attachment-preview">
+                      {attachment.mediaType === "image" ? (
+                        <img
+                          src={attachment.previewUrl}
+                          alt="Prévia da imagem"
+                          className="dm-preview-thumb"
+                        />
+                      ) : (
+                        <video
+                          src={attachment.previewUrl}
+                          className="dm-preview-thumb"
+                          muted
+                          playsInline
+                        />
+                      )}
+                      <div className="dm-preview-info">
+                        <strong>
+                          {attachment.mediaType === "video"
+                            ? "Vídeo selecionado"
+                            : "Imagem selecionada"}
+                        </strong>
+                        <span>{attachment.file.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="soft-btn"
+                        style={{ padding: "5px 9px", fontSize: 11 }}
+                        onClick={clearAttachment}
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  )}
+
                   <form className="dm-compose" onSubmit={handleSendMessage}>
+                    <div className="dm-compose-tools">
+                      <label
+                        className="dm-tool-btn"
+                        title="Enviar imagem"
+                        aria-label="Enviar imagem"
+                      >
+                        <ImageIcon size={16} />
+                        <input
+                          ref={imageInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
+                          hidden
+                          onChange={handleSelectMedia}
+                        />
+                      </label>
+
+                      <label
+                        className="dm-tool-btn"
+                        title="Enviar vídeo"
+                        aria-label="Enviar vídeo"
+                      >
+                        <VideoIcon size={16} />
+                        <input
+                          ref={videoInputRef}
+                          type="file"
+                          accept="video/mp4,video/webm,video/quicktime"
+                          hidden
+                          onChange={handleSelectMedia}
+                        />
+                      </label>
+
+                      <div className="emoji-wrap">
+                        <button
+                          type="button"
+                          className={`dm-tool-btn ${emojiOpen ? "active" : ""}`}
+                          title="Inserir emoji"
+                          aria-label="Inserir emoji"
+                          onClick={() => setEmojiOpen((v) => !v)}
+                        >
+                          <SmileIcon size={16} />
+                        </button>
+                        {emojiOpen && (
+                          <div className="emoji-picker dm-emoji-picker">
+                            {MIMI_EMOJIS.map((emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => insertEmoji(emoji)}
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
                     <input
+                      ref={dmInputRef}
                       value={draftText}
                       onChange={(e) => setDraftText(e.target.value)}
                       maxLength={MAX_DM_LENGTH}
-                      placeholder={`Escreva uma mensagem para @${activePartner.handle}...`}
+                      placeholder={`Escreva para @${activePartner.handle}...`}
                     />
                     <button
                       type="submit"
                       className="primary-btn"
-                      disabled={sending || !draftText.trim()}
+                      disabled={sending || (!draftText.trim() && !attachment)}
                     >
                       {sending ? "Enviando..." : "Enviar"}
                     </button>
@@ -533,7 +795,7 @@ export function MessagesView() {
               ) : (
                 <div className="dm-empty-thread">
                   Selecione uma conversa ao lado ou busque um @usuário para
-                  enviar uma mensagem privada.
+                  enviar mensagens com texto, emojis, fotos ou vídeos.
                 </div>
               )}
             </section>

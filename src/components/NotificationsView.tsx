@@ -7,14 +7,15 @@ import { DEFAULT_AVATAR_URL, formatRelativeTime } from "@/lib/format";
 import { fetchNotifications } from "@/lib/feed-data";
 import { useMimi } from "@/components/MimiContext";
 import { useSpatialTilt } from "@/components/SpatialScene";
+import { CloudIcon, HeartIcon, SparkleIcon } from "@/components/MimiIcons";
 import type { NotificationView } from "@/types/database";
 
 function describeNotification(n: NotificationView): string {
-  if (n.type === "like") return "curtiu o seu post ♥";
-  if (n.type === "comment") return "comentou no seu post ☏";
-  if (n.type === "reply") return "respondeu ao seu comentário ↩";
-  if (n.type === "repost") return "repostou o seu post ↻";
-  return "começou a seguir você 🌸";
+  if (n.type === "like") return "curtiu o seu post";
+  if (n.type === "comment") return "comentou no seu post";
+  if (n.type === "reply") return "respondeu ao seu comentário";
+  if (n.type === "repost") return "repostou o seu post";
+  return "começou a seguir você";
 }
 
 export function NotificationsView() {
@@ -67,7 +68,7 @@ export function NotificationsView() {
     }
     setItems((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? now })));
     setUnreadCount(0);
-    showToast("Tudo marcado como lido ✨");
+    showToast("Tudo marcado como lido");
   }
 
   const hasUnread = items.some((n) => !n.read_at);
@@ -77,38 +78,50 @@ export function NotificationsView() {
       <div className="card-slot">
         <div className="welcome spatial-card">
           <div className="welcome-copy">
-            <h1>Suas notificações ♡</h1>
+            <h1 className="inline-icon-text">
+              Suas notificações <HeartIcon size={20} filled />
+            </h1>
             <p>Curtidas, comentários, reposts e novos seguidores em tempo real.</p>
           </div>
           <div className="welcome-iso" aria-hidden="true">
             <div className="iso-layer l1" />
             <div className="iso-layer l2" />
-            <div className="iso-layer l3">♡</div>
+            <div className="iso-layer l3">
+              <HeartIcon size={20} filled />
+            </div>
           </div>
         </div>
       </div>
 
       {!authLoading && !profile ? (
         <div className="card empty">
-          <span>♡</span>
+          <span>
+            <HeartIcon size={30} filled />
+          </span>
           Entre na sua conta para acompanhar suas notificações.
           <div style={{ marginTop: 14 }}>
             <button
               type="button"
-              className="primary-btn"
+              className="primary-btn inline-icon-text"
               onClick={() => openAuthModal("login")}
             >
-              Entrar ✨
+              Entrar <SparkleIcon size={14} />
             </button>
           </div>
         </div>
       ) : loading ? (
         <div className="card empty">
-          <span>☁️</span>Carregando notificações...
+          <span>
+            <CloudIcon size={30} />
+          </span>
+          Carregando notificações...
         </div>
       ) : items.length === 0 ? (
         <div className="card empty">
-          <span>✨</span>Você está em dia com as notificações!
+          <span>
+            <SparkleIcon size={30} />
+          </span>
+          Você está em dia com as notificações!
         </div>
       ) : (
         <>

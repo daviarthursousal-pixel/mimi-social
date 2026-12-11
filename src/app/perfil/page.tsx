@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { useMimi } from "@/components/MimiContext";
+import { SparkleIcon, UserIcon } from "@/components/MimiIcons";
 
 function MyProfileRedirect() {
   const router = useRouter();
@@ -17,7 +18,9 @@ function MyProfileRedirect() {
 
   return (
     <div className="card empty">
-      <span>☺</span>
+      <span>
+        <UserIcon size={30} />
+      </span>
       {authLoading ? (
         "Abrindo seu perfil..."
       ) : (
@@ -26,10 +29,10 @@ function MyProfileRedirect() {
           <div style={{ marginTop: 14 }}>
             <button
               type="button"
-              className="primary-btn"
+              className="primary-btn inline-icon-text"
               onClick={() => openAuthModal("login")}
             >
-              Entrar ✨
+              Entrar <SparkleIcon size={14} />
             </button>
           </div>
         </>

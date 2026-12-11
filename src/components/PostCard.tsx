@@ -358,7 +358,7 @@ export function PostCard({
         ),
       },
     });
-    showToast("Voto registrado! 🌼");
+    showToast("Voto registrado!");
   }
 
   async function handleSaveEdit() {
@@ -394,7 +394,7 @@ export function PostCard({
       edited_at: editedAt,
     });
     setEditing(false);
-    showToast("Post atualizado ✨");
+    showToast("Post atualizado");
   }
 
   async function handleConfirmDelete() {
@@ -455,7 +455,7 @@ export function PostCard({
     }
     setReportOpen(false);
     setReportReason("");
-    showToast("Denúncia recebida. Obrigada por cuidar da comunidade 🌷");
+    showToast("Denúncia recebida. Obrigada por cuidar da comunidade");
   }
 
   const pollMeta = post.poll ? pollExpiryLabel(post.poll.expires_at) : null;

@@ -9,6 +9,12 @@ import { fetchExploreData, fetchSidebarDiscovery } from "@/lib/feed-data";
 import { useMimi } from "@/components/MimiContext";
 import { useFeedAnimations } from "@/components/SpatialScene";
 import { PostCard } from "@/components/PostCard";
+import {
+  CompassIcon,
+  FlowerIcon,
+  SearchIcon,
+  SparkleIcon,
+} from "@/components/MimiIcons";
 import type { PostView, RecommendedProfile, TrendingTag } from "@/types/database";
 
 export function ExploreView() {
@@ -94,7 +100,7 @@ export function ExploreView() {
         );
         showToast("Não foi possível seguir agora.");
       } else {
-        showToast("Novo blog seguido! 🌸");
+        showToast("Novo blog seguido!");
       }
     } else {
       const { error } = await supabase
@@ -119,7 +125,9 @@ export function ExploreView() {
       <div className="card-slot">
         <div className="welcome spatial-card">
           <div className="welcome-copy">
-            <h1>Explore com carinho 🌈</h1>
+            <h1 className="inline-icon-text">
+              Explore com carinho <CompassIcon size={21} />
+            </h1>
             <p>
               Ideias bonitas, pessoas reais e novas tags para descobrir na
               comunidade.
@@ -128,7 +136,9 @@ export function ExploreView() {
           <div className="welcome-iso" aria-hidden="true">
             <div className="iso-layer l1" />
             <div className="iso-layer l2" />
-            <div className="iso-layer l3">🌈</div>
+            <div className="iso-layer l3">
+              <CompassIcon size={22} />
+            </div>
           </div>
         </div>
       </div>
@@ -181,7 +191,7 @@ export function ExploreView() {
           ) : (
             <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
               Nenhuma #hashtag em alta ainda — publique o primeiro post com
-              hashtags para inaugurar esta vitrine 3D ✨
+              hashtags para inaugurar esta vitrine 3D <SparkleIcon size={13} />
             </p>
           )}
         </div>
@@ -226,11 +236,16 @@ export function ExploreView() {
 
       {loading ? (
         <div className="card empty">
-          <span>🔎</span>Buscando novidades...
+          <span>
+            <SearchIcon size={30} />
+          </span>
+          Buscando novidades...
         </div>
       ) : posts.length === 0 ? (
         <div className="card empty">
-          <span>🔎</span>
+          <span>
+            <SearchIcon size={30} />
+          </span>
           {q
             ? `Nenhum post encontrado para "${q}".`
             : "Ainda não há posts na comunidade."}
@@ -260,11 +275,17 @@ export function ExploreView() {
             <div style={{ textAlign: "center", marginBottom: 22 }}>
               <button
                 type="button"
-                className="soft-btn"
+                className="soft-btn inline-icon-text"
                 disabled={loadingMore}
                 onClick={() => void loadMore()}
               >
-                {loadingMore ? "Carregando..." : "Carregar mais ✿"}
+                {loadingMore ? (
+                  "Carregando..."
+                ) : (
+                  <>
+                    Carregar mais <FlowerIcon size={14} />
+                  </>
+                )}
               </button>
             </div>
           )}

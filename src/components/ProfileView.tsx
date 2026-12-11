@@ -14,6 +14,14 @@ import { uploadMediaFile } from "@/lib/storage";
 import { useMimi } from "@/components/MimiContext";
 import { useFeedAnimations } from "@/components/SpatialScene";
 import { PostCard } from "@/components/PostCard";
+import {
+  CloudIcon,
+  EnvelopeIcon,
+  FlowerIcon,
+  HeartIcon,
+  PencilIcon,
+  SproutIcon,
+} from "@/components/MimiIcons";
 import type { PostView, Profile, ProfileStats } from "@/types/database";
 
 export function ProfileView({ handle }: { handle: string }) {
@@ -109,7 +117,7 @@ export function ProfileView({ handle }: { handle: string }) {
       );
       if (field === "avatar") setEditAvatarUrl(url);
       else setEditCoverUrl(url);
-      showToast("Imagem enviada! ✨");
+      showToast("Imagem enviada!");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Erro ao enviar imagem.");
     } finally {
@@ -170,7 +178,7 @@ export function ProfileView({ handle }: { handle: string }) {
     }
 
     setEditOpen(false);
-    showToast("Perfil atualizado com carinho 🌸");
+    showToast("Perfil atualizado com carinho");
     await refreshProfile();
     await loadBundle();
   }
@@ -198,7 +206,7 @@ export function ProfileView({ handle }: { handle: string }) {
         await loadBundle();
         showToast("Erro ao seguir.");
       } else {
-        showToast("Novo blog seguido! 🌸");
+        showToast("Novo blog seguido!");
       }
     } else {
       const { error } = await supabase
@@ -242,7 +250,10 @@ export function ProfileView({ handle }: { handle: string }) {
   if (loading) {
     return (
       <div className="card empty">
-        <span>☁️</span>Carregando perfil...
+        <span>
+          <CloudIcon size={30} />
+        </span>
+        Carregando perfil...
       </div>
     );
   }
@@ -250,7 +261,10 @@ export function ProfileView({ handle }: { handle: string }) {
   if (!target) {
     return (
       <div className="card empty">
-        <span>🌷</span>Perfil @{handle} não encontrado.
+        <span>
+          <FlowerIcon size={30} />
+        </span>
+        Perfil @{handle} não encontrado.
       </div>
     );
   }
@@ -275,10 +289,10 @@ export function ProfileView({ handle }: { handle: string }) {
               {isOwnProfile ? (
                 <button
                   type="button"
-                  className="soft-btn"
+                  className="soft-btn inline-icon-text"
                   onClick={openEditor}
                 >
-                  ✎ Editar perfil
+                  <PencilIcon size={14} /> Editar perfil
                 </button>
               ) : (
                 <>
@@ -286,19 +300,19 @@ export function ProfileView({ handle }: { handle: string }) {
                     viewer ? (
                       <Link
                         href={`/mensagens?para=${encodeURIComponent(target.handle)}`}
-                        className="soft-btn"
+                        className="soft-btn inline-icon-text"
                         style={{ padding: "8px 12px", fontSize: 12 }}
                       >
-                        ✉ Mensagem
+                        <EnvelopeIcon size={14} /> Mensagem
                       </Link>
                     ) : (
                       <button
                         type="button"
-                        className="soft-btn"
+                        className="soft-btn inline-icon-text"
                         style={{ padding: "8px 12px", fontSize: 12 }}
                         onClick={() => openAuthModal("login")}
                       >
-                        ✉ Mensagem
+                        <EnvelopeIcon size={14} /> Mensagem
                       </button>
                     )
                   )}
@@ -329,7 +343,11 @@ export function ProfileView({ handle }: { handle: string }) {
               @{target.handle}
             </div>
             <p className="bio">
-              {target.bio || "Este cantinho ainda está florescendo 🌱"}
+              {target.bio || (
+                <span className="inline-icon-text">
+                  Este cantinho ainda está florescendo <SproutIcon size={15} />
+                </span>
+              )}
             </p>
             <div className="stats">
               <span>
@@ -373,7 +391,9 @@ export function ProfileView({ handle }: { handle: string }) {
         </div>
       ) : activeList.length === 0 ? (
         <div className="card empty">
-          <span>🌷</span>
+          <span>
+            <FlowerIcon size={30} />
+          </span>
           {tab === "posts"
             ? "Nenhum post publicado por aqui ainda."
             : "Nenhum repost por aqui ainda."}
@@ -419,7 +439,9 @@ export function ProfileView({ handle }: { handle: string }) {
           }}
         >
           <div className="modal">
-            <h2>Deixe seu perfil com a sua cara ✿</h2>
+            <h2 className="inline-icon-text">
+              Deixe seu perfil com a sua cara <FlowerIcon size={18} />
+            </h2>
             <p>Seu espaço, suas cores, seu jeitinho.</p>
 
             <form onSubmit={handleSaveProfile}>
@@ -513,10 +535,16 @@ export function ProfileView({ handle }: { handle: string }) {
                 </button>
                 <button
                   type="submit"
-                  className="primary-btn"
+                  className="primary-btn inline-icon-text"
                   disabled={saving || uploadingField !== null}
                 >
-                  {saving ? "Salvando..." : "Salvar perfil ♡"}
+                  {saving ? (
+                    "Salvando..."
+                  ) : (
+                    <>
+                      Salvar perfil <HeartIcon size={14} filled />
+                    </>
+                  )}
                 </button>
               </div>
             </form>

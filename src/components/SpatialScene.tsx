@@ -4,7 +4,39 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-export function useSpatialTilt(scopeRef: React.RefObject<HTMLElement | null>, deps: unknown[] = []) {
+interface BgStar {
+  top: string;
+  left: string;
+  size: number;
+  delay: number;
+  duration: number;
+  depth: number;
+  tint: "pink" | "lav" | "gold";
+}
+
+const BG_STARS: BgStar[] = [
+  { top: "8%", left: "6%", size: 18, delay: 0.1, duration: 4.6, depth: 0.5, tint: "pink" },
+  { top: "14%", left: "22%", size: 12, delay: 1.2, duration: 5.4, depth: 0.8, tint: "gold" },
+  { top: "11%", left: "78%", size: 16, delay: 0.5, duration: 4.9, depth: 0.6, tint: "lav" },
+  { top: "19%", left: "91%", size: 20, delay: 1.8, duration: 5.8, depth: 0.9, tint: "pink" },
+  { top: "28%", left: "12%", size: 14, delay: 0.8, duration: 5.1, depth: 0.7, tint: "lav" },
+  { top: "33%", left: "86%", size: 13, delay: 2.1, duration: 4.4, depth: 0.5, tint: "gold" },
+  { top: "42%", left: "4%", size: 21, delay: 0.4, duration: 6.2, depth: 1.0, tint: "gold" },
+  { top: "49%", left: "94%", size: 16, delay: 1.5, duration: 5.0, depth: 0.7, tint: "pink" },
+  { top: "58%", left: "16%", size: 15, delay: 2.4, duration: 5.5, depth: 0.6, tint: "pink" },
+  { top: "63%", left: "82%", size: 19, delay: 0.9, duration: 6.0, depth: 0.9, tint: "lav" },
+  { top: "74%", left: "8%", size: 13, delay: 1.7, duration: 4.7, depth: 0.8, tint: "lav" },
+  { top: "79%", left: "89%", size: 17, delay: 0.3, duration: 5.3, depth: 0.6, tint: "gold" },
+  { top: "88%", left: "24%", size: 16, delay: 2.0, duration: 5.6, depth: 0.7, tint: "gold" },
+  { top: "90%", left: "72%", size: 14, delay: 1.1, duration: 4.8, depth: 0.5, tint: "pink" },
+  { top: "24%", left: "48%", size: 11, delay: 0.7, duration: 5.2, depth: 0.4, tint: "gold" },
+  { top: "69%", left: "53%", size: 12, delay: 1.9, duration: 5.7, depth: 0.4, tint: "pink" },
+];
+
+export function useSpatialTilt(
+  scopeRef: React.RefObject<HTMLElement | null>,
+  deps: unknown[] = []
+) {
   useEffect(() => {
     const scope = scopeRef.current ?? document;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -187,36 +219,32 @@ export function SpatialBackground() {
     const fine = window.matchMedia("(pointer: fine)").matches;
     if (reduced) return;
 
-    gsap.registerPlugin(ScrollTrigger);
-    const triggers: ScrollTrigger[] = [];
-
-    bg.querySelectorAll<HTMLElement>("[data-parallax]").forEach((el) => {
-      const factor = parseFloat(el.dataset.parallax || "0.15");
-      const tween = gsap.to(el, {
-        y: () => window.innerHeight * factor,
-        rotation: factor * 28,
-        ease: "none",
-        scrollTrigger: {
-          trigger: document.body,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 1.1,
-        },
-      });
-      if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
-    });
+    const starNodes = Array.from(bg.querySelectorAll<HTMLElement>(".bg-star"));
+    const floatTweens = starNodes.map((star, idx) =>
+      gsap.to(star, {
+        y: idx % 2 === 0 ? -14 : 14,
+        x: idx % 3 === 0 ? 8 : -8,
+        rotation: idx % 2 === 0 ? 18 : -18,
+        scale: 1.15,
+        opacity: 0.92,
+        duration: BG_STARS[idx]?.duration ?? 5,
+        delay: BG_STARS[idx]?.delay ?? 0,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+      })
+    );
 
     const onPointerMove = (e: PointerEvent) => {
       if (document.querySelector(".modal-backdrop")) return;
-      const charms = bg.querySelectorAll<HTMLElement>(".float-charm, .float-orb");
-      const dx = (e.clientX / window.innerWidth - 0.5) * 26;
-      const dy = (e.clientY / window.innerHeight - 0.5) * 26;
-      charms.forEach((el, idx) => {
-        const depth = ((idx % 3) + 1) * 0.45;
+      const dx = (e.clientX / window.innerWidth - 0.5) * 28;
+      const dy = (e.clientY / window.innerHeight - 0.5) * 22;
+      starNodes.forEach((el, idx) => {
+        const depth = BG_STARS[idx]?.depth ?? 0.6;
         gsap.to(el, {
-          x: dx * depth,
-          yPercent: dy * depth * 0.3,
-          duration: 0.8,
+          marginLeft: dx * depth,
+          marginTop: dy * depth,
+          duration: 0.9,
           ease: "power2.out",
           overwrite: "auto",
         });
@@ -228,7 +256,7 @@ export function SpatialBackground() {
     }
 
     return () => {
-      triggers.forEach((t) => t.kill());
+      floatTweens.forEach((tw) => tw.kill());
       if (fine) {
         window.removeEventListener("pointermove", onPointerMove);
       }
@@ -237,23 +265,25 @@ export function SpatialBackground() {
 
   return (
     <div className="spatial-bg" ref={bgRef} aria-hidden="true">
-      <div className="iso-floor" data-parallax="0.08">
-        <div className="iso-tile t1" />
-        <div className="iso-tile t2" />
-        <div className="iso-tile t3" />
-      </div>
-      <div className="float-orb o1" data-parallax="-0.18" />
-      <div className="float-orb o2" data-parallax="0.22" />
-      <div className="float-orb o3" data-parallax="-0.14" />
-      <div className="float-charm c1" data-parallax="-0.28">
-        ✿
-      </div>
-      <div className="float-charm c2" data-parallax="0.25">
-        ☁
-      </div>
-      <div className="float-charm c3" data-parallax="-0.22">
-        ✦
-      </div>
+      {BG_STARS.map((star, idx) => (
+        <span
+          key={idx}
+          className={`bg-star tint-${star.tint}`}
+          style={{
+            top: star.top,
+            left: star.left,
+            width: star.size,
+            height: star.size,
+          }}
+        >
+          <svg viewBox="0 0 24 24" fill="none" width="100%" height="100%">
+            <path
+              d="M12 2 14.2 9.8 22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"
+              fill="currentColor"
+            />
+          </svg>
+        </span>
+      ))}
     </div>
   );
 }

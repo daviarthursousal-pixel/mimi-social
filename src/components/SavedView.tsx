@@ -6,6 +6,12 @@ import { fetchSavedPosts } from "@/lib/feed-data";
 import { useMimi } from "@/components/MimiContext";
 import { useFeedAnimations } from "@/components/SpatialScene";
 import { PostCard } from "@/components/PostCard";
+import {
+  CloudIcon,
+  FlowerIcon,
+  HeartIcon,
+  SparkleIcon,
+} from "@/components/MimiIcons";
 import type { PostView } from "@/types/database";
 
 export function SavedView() {
@@ -60,38 +66,50 @@ export function SavedView() {
       <div className="card-slot">
         <div className="welcome spatial-card">
           <div className="welcome-copy">
-            <h1>Seus posts salvos ♡</h1>
+            <h1 className="inline-icon-text">
+              Seus posts salvos <HeartIcon size={20} filled />
+            </h1>
             <p>Um lugarzinho para guardar coisas que você ama.</p>
           </div>
           <div className="welcome-iso" aria-hidden="true">
             <div className="iso-layer l1" />
             <div className="iso-layer l2" />
-            <div className="iso-layer l3">♡</div>
+            <div className="iso-layer l3">
+              <HeartIcon size={20} filled />
+            </div>
           </div>
         </div>
       </div>
 
       {!authLoading && !profile ? (
         <div className="card empty">
-          <span>♡</span>
+          <span>
+            <HeartIcon size={30} filled />
+          </span>
           Entre na sua conta para ver seus posts salvos.
           <div style={{ marginTop: 14 }}>
             <button
               type="button"
-              className="primary-btn"
+              className="primary-btn inline-icon-text"
               onClick={() => openAuthModal("login")}
             >
-              Entrar ✨
+              Entrar <SparkleIcon size={14} />
             </button>
           </div>
         </div>
       ) : loading ? (
         <div className="card empty">
-          <span>☁️</span>Carregando salvos...
+          <span>
+            <CloudIcon size={30} />
+          </span>
+          Carregando salvos...
         </div>
       ) : posts.length === 0 ? (
         <div className="card empty">
-          <span>♡</span>Seus posts favoritos vão aparecer aqui.
+          <span>
+            <HeartIcon size={30} filled />
+          </span>
+          Seus posts favoritos vão aparecer aqui.
         </div>
       ) : (
         <>
@@ -118,11 +136,17 @@ export function SavedView() {
             <div style={{ textAlign: "center", marginBottom: 22 }}>
               <button
                 type="button"
-                className="soft-btn"
+                className="soft-btn inline-icon-text"
                 disabled={loadingMore}
                 onClick={() => void loadMore()}
               >
-                {loadingMore ? "Carregando..." : "Carregar mais ✿"}
+                {loadingMore ? (
+                  "Carregando..."
+                ) : (
+                  <>
+                    Carregar mais <FlowerIcon size={14} />
+                  </>
+                )}
               </button>
             </div>
           )}

@@ -3,6 +3,7 @@ import type { PollDuration } from "@/types/database";
 export const MAX_POST_LENGTH = 600;
 export const MAX_POST_IMAGES = 4;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 export const PAGE_SIZE = 20;
 
 export const ALLOWED_IMAGE_TYPES = new Set([
@@ -10,6 +11,12 @@ export const ALLOWED_IMAGE_TYPES = new Set([
   "image/png",
   "image/webp",
   "image/gif",
+]);
+
+export const ALLOWED_VIDEO_TYPES = new Set([
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
 ]);
 
 export const MIMI_EMOJIS = [
@@ -85,6 +92,27 @@ export function validateImageFile(file: File): string | null {
     return `A imagem "${file.name}" precisa ter menos de 5 MB.`;
   }
   return null;
+}
+
+export function validateDmMediaFile(
+  file: File
+): { kind: "image" | "video" } | { error: string } {
+  if (ALLOWED_IMAGE_TYPES.has(file.type)) {
+    if (file.size > MAX_IMAGE_BYTES) {
+      return { error: `A imagem "${file.name}" precisa ter menos de 5 MB.` };
+    }
+    return { kind: "image" };
+  }
+  if (ALLOWED_VIDEO_TYPES.has(file.type)) {
+    if (file.size > MAX_VIDEO_BYTES) {
+      return { error: `O vídeo "${file.name}" precisa ter menos de 50 MB.` };
+    }
+    return { kind: "video" };
+  }
+  return {
+    error:
+      "Use imagens (JPG, PNG, WebP, GIF) ou vídeos (MP4, WebM, MOV).",
+  };
 }
 
 export function formatRelativeTime(iso: string): string {

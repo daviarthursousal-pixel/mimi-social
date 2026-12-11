@@ -1,3 +1,4 @@
+import React from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 
@@ -7,9 +8,9 @@ export function InfoPage({
   icon,
   sections,
 }: {
-  title: string;
+  title: React.ReactNode;
   subtitle: string;
-  icon: string;
+  icon: React.ReactNode;
   sections: Array<{ heading: string; body: string }>;
 }) {
   return (

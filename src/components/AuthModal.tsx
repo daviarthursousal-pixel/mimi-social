@@ -5,6 +5,13 @@ import { createClient, hasSupabaseEnv } from "@/lib/supabase/client";
 import { DEFAULT_AVATAR_URL, isValidHandle, normalizeHandle } from "@/lib/format";
 import { uploadMediaFile } from "@/lib/storage";
 import { useMimi } from "@/components/MimiContext";
+import {
+  CloudIcon,
+  EnvelopeIcon,
+  FlowerIcon,
+  RibbonBowIcon,
+  SparkleIcon,
+} from "@/components/MimiIcons";
 import type { Profile } from "@/types/database";
 
 export function AuthForm({
@@ -77,7 +84,7 @@ export function AuthForm({
     }
 
     if (!email.trim() || !password) {
-      showToast("Preencha seu e-mail e senha 🌷");
+      showToast("Preencha seu e-mail e senha");
       return;
     }
 
@@ -91,13 +98,13 @@ export function AuthForm({
       if (error) {
         if (error.message.toLowerCase().includes("email not confirmed")) {
           setConfirmEmailPending(email.trim());
-          showToast("Confirme seu e-mail antes de entrar 💌");
+          showToast("Confirme seu e-mail antes de entrar");
         } else {
           showToast("E-mail ou senha inválidos.");
         }
         return;
       }
-      showToast("Que bom te ver de volta! 💗");
+      showToast("Que bom te ver de volta!");
       await onSuccess();
       return;
     }
@@ -107,7 +114,7 @@ export function AuthForm({
     const cleanHandle = normalizeHandle(handle);
 
     if (!cleanName) {
-      showToast("Escolha um nome de exibição 🌸");
+      showToast("Escolha um nome de exibição");
       return;
     }
     if (!isValidHandle(cleanHandle)) {
@@ -155,17 +162,19 @@ export function AuthForm({
     if (!data.session) {
       setConfirmEmailPending(email.trim());
       setTab("login");
-      showToast("Conta criada! Confirme seu e-mail para entrar 💌");
+      showToast("Conta criada! Confirme seu e-mail para entrar");
       return;
     }
 
-    showToast("Bem-vinda ao mimi! Seu cantinho está pronto ✨");
+    showToast("Bem-vinda ao mimi! Seu cantinho está pronto");
     await onSuccess();
   }
 
   return (
     <>
-      <h2>Bem-vinda ao mimi! 🎀</h2>
+      <h2 className="inline-icon-text">
+        Bem-vinda ao mimi! <RibbonBowIcon size={20} />
+      </h2>
       <p>Entre no seu cantinho ou crie sua conta para postar e interagir.</p>
 
       <div className="auth-tabs" role="tablist">
@@ -197,7 +206,9 @@ export function AuthForm({
 
       {confirmEmailPending && (
         <div className="auth-notice" role="status">
-          <strong>Conta criada para {confirmEmailPending}! 💌</strong>
+          <strong className="inline-icon-text">
+            Conta criada para {confirmEmailPending}! <EnvelopeIcon size={15} />
+          </strong>
           <br />
           O Supabase está pedindo confirmação de e-mail antes do primeiro login.
           Clique no link enviado para sua caixa de entrada (ou desative{" "}
@@ -271,14 +282,14 @@ export function AuthForm({
             disabled={busy}
             onClick={() => void handleOAuth("google")}
           >
-            🌐 Google
+            Google
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleOAuth("discord")}
           >
-            ☁️ Discord
+            Discord
           </button>
         </div>
 
@@ -288,12 +299,15 @@ export function AuthForm({
               Agora não
             </button>
           )}
-          <button type="submit" className="primary-btn" disabled={busy}>
-            {busy
-              ? "Aguarde..."
-              : tab === "login"
-              ? "Entrar ✨"
-              : "Criar conta ✨"}
+          <button type="submit" className="primary-btn inline-icon-text" disabled={busy}>
+            {busy ? (
+              "Aguarde..."
+            ) : (
+              <>
+                {tab === "login" ? "Entrar" : "Criar conta"}{" "}
+                <SparkleIcon size={14} />
+              </>
+            )}
           </button>
         </div>
       </form>
@@ -354,7 +368,7 @@ export function OnboardingModal({
     try {
       const url = await uploadMediaFile(supabase, profile.id, "avatars", file);
       setAvatarUrl(url);
-      showToast("Foto enviada! 🌸");
+      showToast("Foto enviada!");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Erro ao enviar foto.");
     } finally {
@@ -368,7 +382,7 @@ export function OnboardingModal({
     const cleanHandle = normalizeHandle(handle);
 
     if (!cleanName) {
-      showToast("Escolha um nome de exibição 🌷");
+      showToast("Escolha um nome de exibição");
       return;
     }
     if (!isValidHandle(cleanHandle)) {
@@ -408,7 +422,7 @@ export function OnboardingModal({
       return;
     }
 
-    showToast("Tudo pronto! Bem-vinda ao mimi 💗");
+    showToast("Tudo pronto! Bem-vinda ao mimi");
     await onComplete();
   }
 
@@ -420,7 +434,9 @@ export function OnboardingModal({
       aria-label="Finalize seu perfil"
     >
       <div className="modal">
-        <h2>Deixe seu @ com a sua cara ✿</h2>
+        <h2 className="inline-icon-text">
+          Deixe seu @ com a sua cara <FlowerIcon size={18} />
+        </h2>
         <p>
           Como é seu primeiro acesso por login social, escolha seu @ único para
           começar.
@@ -479,10 +495,16 @@ export function OnboardingModal({
           <div className="modal-buttons">
             <button
               type="submit"
-              className="primary-btn"
+              className="primary-btn inline-icon-text"
               disabled={busy || uploading}
             >
-              {busy ? "Salvando..." : "Começar ✨"}
+              {busy ? (
+                "Salvando..."
+              ) : (
+                <>
+                  Começar <SparkleIcon size={14} />
+                </>
+              )}
             </button>
           </div>
         </form>

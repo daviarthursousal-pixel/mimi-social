@@ -1,0 +1,528 @@
+import React from "react";
+
+interface IconProps {
+  size?: number;
+  className?: string;
+}
+
+export function RibbonBowIcon({ size = 18, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 12C9.4 9.1 5.6 7.4 4.1 8.8c-1.4 1.3-.3 4.8 3.2 5.4 1.8.3 3.4-.7 4.7-2.2Zm0 0c2.6-2.9 6.4-4.6 7.9-3.2 1.4 1.3.3 4.8-3.2 5.4-1.8.3-3.4-.7-4.7-2.2Z"
+        fill="#ffd2e6"
+        stroke="#df6396"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M11 13.3 8.4 19.2M13 13.3l2.6 5.9"
+        stroke="#df6396"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="12" r="2.1" fill="#f38db7" stroke="#df6396" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+export function FlowerIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="6.2" r="3.2" fill="#ffc9e0" stroke="#e46e9f" strokeWidth="1.4" />
+      <circle cx="17.5" cy="10.2" r="3.2" fill="#ffd9ea" stroke="#e46e9f" strokeWidth="1.4" />
+      <circle cx="15.4" cy="16.6" r="3.2" fill="#ffc9e0" stroke="#e46e9f" strokeWidth="1.4" />
+      <circle cx="8.6" cy="16.6" r="3.2" fill="#ffd9ea" stroke="#e46e9f" strokeWidth="1.4" />
+      <circle cx="6.5" cy="10.2" r="3.2" fill="#ffc9e0" stroke="#e46e9f" strokeWidth="1.4" />
+      <circle cx="12" cy="12" r="2.7" fill="#ffe79e" stroke="#df6396" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
+export function SparkleIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 2.5 14.3 9.7 21.5 12l-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3L12 2.5Z"
+        fill="#ffe8a3"
+        stroke="#df6396"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="18.5" cy="5.5" r="1.3" fill="#f38db7" />
+    </svg>
+  );
+}
+
+export function SproutIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 20V11"
+        stroke="#5ea882"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 12c-4.5 0-7-2.6-7-6 3.9 0 7 2 7 6Z"
+        fill="#bfead2"
+        stroke="#5ea882"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 14c4.5 0 7-2.6 7-6-3.9 0-7 2-7 6Z"
+        fill="#d7f3e3"
+        stroke="#5ea882"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function CloudIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M7.2 18.2h10.1a4 4 0 0 0 .6-7.95A5.4 5.4 0 0 0 7.4 8.9a4.4 4.4 0 0 0-.2 9.3Z"
+        fill="#f3ebff"
+        stroke="#b89ae8"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function HeartIcon({
+  size = 16,
+  filled = false,
+  className = "",
+}: IconProps & { filled?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 20.2s-7.4-4.7-9.1-9C1.7 8 3.9 4.8 7.2 4.8c2 0 3.7 1.1 4.8 2.7 1.1-1.6 2.8-2.7 4.8-2.7 3.3 0 5.5 3.2 4.3 6.4-1.7 4.3-9.1 9-9.1 9Z"
+        fill={filled ? "#f38db7" : "#ffe4f0"}
+        stroke="#df6396"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function EnvelopeIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="3"
+        y="5.5"
+        width="18"
+        height="13"
+        rx="3.2"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <path
+        d="m4.5 7 7.5 5.8L19.5 7"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function HomeIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M4 10.6 12 4l8 6.6V19a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 19v-8.4Z"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9.8 20.8v-5.6h4.4v5.6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SearchIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <circle
+        cx="10.8"
+        cy="10.8"
+        r="6.2"
+        fill="#f7f1ff"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path
+        d="m15.6 15.6 4.4 4.4"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function UserIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="8.3"
+        r="3.7"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <path
+        d="M5 19.5c1.1-3.4 3.8-5.1 7-5.1s5.9 1.7 7 5.1"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function BookmarkIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M6.5 4.5h11a1.5 1.5 0 0 1 1.5 1.5v14l-7-4.4L5 20V6a1.5 1.5 0 0 1 1.5-1.5Z"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function PencilIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="m15.8 4.8 3.4 3.4L8.4 19l-4.2.8.8-4.2L15.8 4.8Z"
+        fill="#fff1d6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function PlusIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 5v14M5 12h14"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function MoonIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M19.5 14.5A7.8 7.8 0 0 1 9.5 4.5a7.8 7.8 0 1 0 10 10Z"
+        fill="#e9dcff"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SunIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="4.2"
+        fill="#ffe8a3"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <path
+        d="M12 2.8v2.1M12 19.1v2.1M4.8 4.8l1.5 1.5M17.7 17.7l1.5 1.5M2.8 12h2.1M19.1 12h2.1M4.8 19.2l1.5-1.5M17.7 6.3l1.5-1.5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function PaletteIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2.1-.9 2.1-1.9 0-.6-.2-1-.4-1.4-.3-.5-.1-1.2.6-1.2h2.1a4.1 4.1 0 0 0 4.1-4.1c0-4.7-3.8-8.4-8.5-8.4Z"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <circle cx="8.4" cy="10.2" r="1.1" fill="#f38db7" />
+      <circle cx="11.8" cy="7.9" r="1.1" fill="#a78bfa" />
+      <circle cx="15.4" cy="10" r="1.1" fill="#6ee7b7" />
+      <circle cx="8.8" cy="14" r="1.1" fill="#fcd34d" />
+    </svg>
+  );
+}
+
+export function CompassIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="8.5"
+        fill="#f3ebff"
+        stroke="#9f7aea"
+        strokeWidth="1.6"
+      />
+      <path
+        d="m15.4 8.6-2 4.8-4.8 2 2-4.8 4.8-2Z"
+        fill="#ffd2e6"
+        stroke="#df6396"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function ImageIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="3.5"
+        y="4.5"
+        width="17"
+        height="15"
+        rx="3"
+        fill="#ffeef6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <circle cx="8.8" cy="9.5" r="1.5" fill="#f38db7" />
+      <path
+        d="m5 17 4.7-4.5 3.3 3.1 2.5-2.3 3.5 3.7"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function VideoIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="3.2"
+        y="6.2"
+        width="12.6"
+        height="11.6"
+        rx="2.6"
+        fill="#f3ebff"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path
+        d="m15.8 10.3 4.8-2.6v8.6l-4.8-2.6v-3.4Z"
+        fill="#ffd2e6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function SmileIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="8.5"
+        fill="#fff4d6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <circle cx="9.2" cy="10.2" r="1.1" fill="currentColor" />
+      <circle cx="14.8" cy="10.2" r="1.1" fill="currentColor" />
+      <path
+        d="M8.8 14.3c.9 1.3 2 1.9 3.2 1.9s2.3-.6 3.2-1.9"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}

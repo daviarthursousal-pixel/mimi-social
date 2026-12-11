@@ -7,6 +7,7 @@ import { formatRelativeTime } from "@/lib/format";
 import { fetchDrafts } from "@/lib/feed-data";
 import { useMimi } from "@/components/MimiContext";
 import { useSpatialTilt } from "@/components/SpatialScene";
+import { CloudIcon, PencilIcon, SparkleIcon } from "@/components/MimiIcons";
 import type { DraftView } from "@/types/database";
 
 export function DraftsView() {
@@ -65,39 +66,51 @@ export function DraftsView() {
       <div className="card-slot">
         <div className="welcome spatial-card">
           <div className="welcome-copy">
-            <h1>Seus rascunhos ✏️</h1>
+            <h1 className="inline-icon-text">
+              Seus rascunhos <PencilIcon size={20} />
+            </h1>
             <p>Ideias guardadas para terminar no seu tempo.</p>
           </div>
           <div className="welcome-iso" aria-hidden="true">
             <div className="iso-layer l1" />
             <div className="iso-layer l2" />
-            <div className="iso-layer l3">✎</div>
+            <div className="iso-layer l3">
+              <PencilIcon size={20} />
+            </div>
           </div>
         </div>
       </div>
 
       {!authLoading && !profile ? (
         <div className="card empty">
-          <span>✎</span>
+          <span>
+            <PencilIcon size={30} />
+          </span>
           Entre na sua conta para acessar seus rascunhos.
           <div style={{ marginTop: 14 }}>
             <button
               type="button"
-              className="primary-btn"
+              className="primary-btn inline-icon-text"
               onClick={() => openAuthModal("login")}
             >
-              Entrar ✨
+              Entrar <SparkleIcon size={14} />
             </button>
           </div>
         </div>
       ) : loading ? (
         <div className="card empty">
-          <span>☁️</span>Carregando rascunhos...
+          <span>
+            <CloudIcon size={30} />
+          </span>
+          Carregando rascunhos...
         </div>
       ) : drafts.length === 0 ? (
         <div className="card empty">
-          <span>✏️</span>Seus rascunhos estão vazios. Clique em &ldquo;✎
-          Rascunho&rdquo; ao escrever um post para guardar aqui!
+          <span>
+            <PencilIcon size={30} />
+          </span>
+          Seus rascunhos estão vazios. Clique em &ldquo;Rascunho&rdquo; ao escrever
+          um post para guardar aqui!
         </div>
       ) : (
         drafts.map((d) => (
@@ -136,11 +149,11 @@ export function DraftsView() {
                 </button>
                 <button
                   type="button"
-                  className="primary-btn"
+                  className="primary-btn inline-icon-text"
                   style={{ padding: "8px 14px", fontSize: 12 }}
                   onClick={() => handleReopen(d)}
                 >
-                  Continuar no compositor ✨
+                  Continuar no compositor <SparkleIcon size={13} />
                 </button>
               </div>
             </div>

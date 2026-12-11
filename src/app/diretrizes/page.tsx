@@ -1,11 +1,16 @@
 import { InfoPage } from "@/components/InfoPage";
+import { HeartIcon, RibbonBowIcon } from "@/components/MimiIcons";
 
 export default function DiretrizesPage() {
   return (
     <InfoPage
-      title="Diretrizes da Comunidade 🎀"
+      title={
+        <span className="inline-icon-text">
+          Diretrizes da Comunidade <RibbonBowIcon size={20} />
+        </span>
+      }
       subtitle="Regras simples para manter este espaço seguro e gentil para todo mundo."
-      icon="♡"
+      icon={<HeartIcon size={22} filled />}
       sections={[
         {
           heading: "Gentileza em primeiro lugar",

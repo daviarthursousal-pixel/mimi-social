@@ -7,6 +7,12 @@ import { useMimi } from "@/components/MimiContext";
 import { useFeedAnimations } from "@/components/SpatialScene";
 import { Composer } from "@/components/Composer";
 import { PostCard } from "@/components/PostCard";
+import {
+  CloudIcon,
+  FlowerIcon,
+  SparkleIcon,
+  SproutIcon,
+} from "@/components/MimiIcons";
 import type { FeedTab, PostView } from "@/types/database";
 
 export function FeedView() {
@@ -70,17 +76,20 @@ export function FeedView() {
       <div className="card-slot">
         <div className="welcome spatial-card">
           <div className="welcome-copy">
-            <h1>
+            <h1 className="inline-icon-text">
               {profile
-                ? `Oi, ${profile.display_name}! Que bom te ver ☁️`
-                : "Bem-vinda ao mimi ☁️"}
+                ? `Oi, ${profile.display_name}! Que bom te ver`
+                : "Bem-vinda ao mimi"}{" "}
+              <CloudIcon size={20} />
             </h1>
             <p>Seu cantinho favorito da internet para florescer e compartilhar.</p>
           </div>
           <div className="welcome-iso" aria-hidden="true">
             <div className="iso-layer l1" />
             <div className="iso-layer l2" />
-            <div className="iso-layer l3">✿</div>
+            <div className="iso-layer l3">
+              <FlowerIcon size={22} />
+            </div>
           </div>
         </div>
       </div>
@@ -120,25 +129,32 @@ export function FeedView() {
       <div ref={feedRef}>
         {loading ? (
           <div className="card empty">
-            <span>☁️</span>Carregando cantinhos...
+            <span>
+              <CloudIcon size={32} />
+            </span>
+            Carregando cantinhos...
           </div>
         ) : tab === "following" && !profile ? (
           <div className="card empty">
-            <span>🌱</span>
+            <span>
+              <SproutIcon size={32} />
+            </span>
             Entre na sua conta para acompanhar os blogs que você segue.
             <div style={{ marginTop: 14 }}>
               <button
                 type="button"
-                className="primary-btn"
+                className="primary-btn inline-icon-text"
                 onClick={() => openAuthModal("login")}
               >
-                Entrar ✨
+                Entrar <SparkleIcon size={14} />
               </button>
             </div>
           </div>
         ) : posts.length === 0 ? (
           <div className="card empty">
-            <span>🌷</span>
+            <span>
+              <FlowerIcon size={32} />
+            </span>
             {tab === "following"
               ? "Siga alguns blogs para ver novidades por aqui!"
               : "Ainda não há posts por aqui. Que tal inaugurar o feed?"}
@@ -168,11 +184,17 @@ export function FeedView() {
               <div style={{ textAlign: "center", marginBottom: 22 }}>
                 <button
                   type="button"
-                  className="soft-btn"
+                  className="soft-btn inline-icon-text"
                   disabled={loadingMore}
                   onClick={() => void loadMore()}
                 >
-                  {loadingMore ? "Carregando..." : "Carregar mais ✿"}
+                  {loadingMore ? (
+                    "Carregando..."
+                  ) : (
+                    <>
+                      Carregar mais <FlowerIcon size={14} />
+                    </>
+                  )}
                 </button>
               </div>
             )}

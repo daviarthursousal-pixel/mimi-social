@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { AuthForm } from "@/components/AuthModal";
 import { useMimi } from "@/components/MimiContext";
+import { RibbonBowIcon } from "@/components/MimiIcons";
 
 function LoginContent() {
   const router = useRouter();
@@ -42,7 +43,10 @@ export default function LoginPage() {
       <Suspense
         fallback={
           <div className="card empty">
-            <span>🎀</span>Carregando login...
+            <span>
+              <RibbonBowIcon size={30} />
+            </span>
+            Carregando login...
           </div>
         }
       >

@@ -106,6 +106,8 @@ export interface DirectMessageView {
   sender_id: string;
   recipient_id: string;
   content: string;
+  media_url?: string | null;
+  media_type?: "image" | "video" | null;
   read_at: string | null;
   created_at: string;
 }

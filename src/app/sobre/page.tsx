@@ -1,11 +1,16 @@
 import { InfoPage } from "@/components/InfoPage";
+import { FlowerIcon } from "@/components/MimiIcons";
 
 export default function SobrePage() {
   return (
     <InfoPage
-      title="Sobre o mimi 🌷"
+      title={
+        <span className="inline-icon-text">
+          Sobre o mimi <FlowerIcon size={20} />
+        </span>
+      }
       subtitle="Um cantinho gentil na internet para compartilhar momentos, fotos e ideias."
-      icon="✿"
+      icon={<FlowerIcon size={22} />}
       sections={[
         {
           heading: "Nossa proposta",

@@ -6,8 +6,30 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { DEFAULT_AVATAR_URL } from "@/lib/format";
 import { fetchSidebarDiscovery } from "@/lib/feed-data";
-import { useMimi } from "@/components/MimiContext";
+import {
+  DARK_GRADIENT_PRESETS,
+  LIGHT_GRADIENT_PRESETS,
+  useMimi,
+} from "@/components/MimiContext";
 import { useSpatialTilt } from "@/components/SpatialScene";
+import {
+  BookmarkIcon,
+  CloudIcon,
+  EnvelopeIcon,
+  FlowerIcon,
+  HeartIcon,
+  HomeIcon,
+  MoonIcon,
+  PaletteIcon,
+  PencilIcon,
+  PlusIcon,
+  RibbonBowIcon,
+  SearchIcon,
+  SparkleIcon,
+  SproutIcon,
+  SunIcon,
+  UserIcon,
+} from "@/components/MimiIcons";
 import type { RecommendedProfile, TrendingTag } from "@/types/database";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -21,13 +43,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     openAuthModal,
     showToast,
     signOut,
+    theme,
+    toggleTheme,
+    setThemeMode,
+    gradient,
+    updateGradient,
+    resetGradient,
   } = useMimi();
 
   const shellRef = useRef<HTMLDivElement>(null);
+  const appearanceRef = useRef<HTMLDivElement>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [recommended, setRecommended] = useState<RecommendedProfile[]>([]);
   const [trending, setTrending] = useState<TrendingTag[]>([]);
   const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   useSpatialTilt(shellRef, [recommended.length, trending.length, profile?.id]);
 
@@ -44,6 +74,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void loadDiscovery();
   }, [loadDiscovery, profile?.id]);
+
+  useEffect(() => {
+    if (!appearanceOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        appearanceRef.current &&
+        !appearanceRef.current.contains(e.target as Node)
+      ) {
+        setAppearanceOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [appearanceOpen]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -94,97 +138,263 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setFollowingMap((prev) => ({ ...prev, [target.id]: false }));
         showToast("Não foi possível seguir agora.");
       } else {
-        showToast("Novo blog seguido! 🌸");
+        showToast("Novo blog seguido!");
       }
     }
   }
 
   const profileHref = profile ? `/u/${profile.handle}` : "/perfil";
+  const presets =
+    theme === "dark" ? DARK_GRADIENT_PRESETS : LIGHT_GRADIENT_PRESETS;
 
   return (
     <div className="app" ref={shellRef}>
-      <header className="topbar">
-        <div className="top-inner">
-          <Link className="brand" href="/">
-            <span className="brand-mark">୨୧</span>
-            mimi
-          </Link>
-
-          <form className="search" onSubmit={handleSearchSubmit}>
-            <input
-              id="searchInput"
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Procure por pessoas, tags e blogs..."
-              aria-label="Buscar"
-            />
-          </form>
-
-          <div className="top-actions">
-            <Link
-              href="/mensagens"
-              className="icon-btn"
-              title="Mensagens privadas"
-              aria-label="Mensagens"
-            >
-              ✉
-              {unreadDmCount > 0 && (
-                <span className="notif-badge">
-                  {unreadDmCount > 99 ? "99+" : unreadDmCount}
-                </span>
-              )}
+      <div className="topbar-sticky">
+        <header className="topbar">
+          <div className="top-inner">
+            <Link className="brand" href="/">
+              <span className="brand-mark">
+                <RibbonBowIcon size={20} />
+              </span>
+              mimi
             </Link>
 
-            <Link
-              href="/notificacoes"
-              className="icon-btn"
-              title="Notificações"
-              aria-label="Notificações"
-            >
-              ♡
-              {unreadCount > 0 && (
-                <span className="notif-badge">
-                  {unreadCount > 99 ? "99+" : unreadCount}
-                </span>
-              )}
-            </Link>
+            <form className="search" onSubmit={handleSearchSubmit}>
+              <span className="search-icon" aria-hidden="true">
+                <SearchIcon size={16} />
+              </span>
+              <input
+                id="searchInput"
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Procure por pessoas, tags e blogs..."
+                aria-label="Buscar"
+              />
+            </form>
 
-            <button
-              type="button"
-              className="icon-btn"
-              title="Criar post"
-              aria-label="Criar post"
-              onClick={handleFocusComposer}
-            >
-              ＋
-            </button>
-
-            {profile ? (
+            <div className="top-actions" ref={appearanceRef}>
               <Link
-                href={profileHref}
-                title={`Perfil de ${profile.display_name}`}
-                aria-label="Meu perfil"
+                href="/mensagens"
+                className="icon-btn dm-top-btn"
+                title="Mensagens privadas"
+                aria-label="Mensagens"
               >
-                <img
-                  className="avatar"
-                  src={profile.avatar_url || DEFAULT_AVATAR_URL}
-                  alt={profile.display_name}
-                />
+                <EnvelopeIcon size={17} />
+                {unreadDmCount > 0 && (
+                  <span className="notif-badge">
+                    {unreadDmCount > 99 ? "99+" : unreadDmCount}
+                  </span>
+                )}
               </Link>
-            ) : (
+
+              <Link
+                href="/notificacoes"
+                className="icon-btn"
+                title="Notificações"
+                aria-label="Notificações"
+              >
+                <HeartIcon size={17} />
+                {unreadCount > 0 && (
+                  <span className="notif-badge">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </Link>
+
               <button
                 type="button"
-                className="primary-btn"
-                style={{ padding: "8px 14px", fontSize: 12 }}
-                onClick={() => openAuthModal("login")}
+                className="icon-btn"
+                title={
+                  theme === "dark"
+                    ? "Mudar para tema claro"
+                    : "Mudar para tema escuro"
+                }
+                aria-label="Alternar tema claro ou escuro"
+                onClick={toggleTheme}
               >
-                Entrar
+                {theme === "dark" ? <SunIcon size={17} /> : <MoonIcon size={17} />}
               </button>
-            )}
+
+              <div className="appearance-wrap">
+                <button
+                  type="button"
+                  className={`icon-btn ${appearanceOpen ? "active" : ""}`}
+                  title="Personalizar degradê do fundo"
+                  aria-label="Personalizar degradê do fundo"
+                  aria-expanded={appearanceOpen}
+                  onClick={() => setAppearanceOpen((v) => !v)}
+                >
+                  <PaletteIcon size={17} />
+                </button>
+
+                {appearanceOpen && (
+                  <div
+                    className="appearance-popover"
+                    role="dialog"
+                    aria-label="Aparência e degradê"
+                  >
+                    <div className="appearance-head">
+                      <strong>Aparência</strong>
+                      <div className="theme-seg">
+                        <button
+                          type="button"
+                          className={theme === "light" ? "active" : ""}
+                          onClick={() => setThemeMode("light")}
+                        >
+                          <SunIcon size={13} /> Claro
+                        </button>
+                        <button
+                          type="button"
+                          className={theme === "dark" ? "active" : ""}
+                          onClick={() => setThemeMode("dark")}
+                        >
+                          <MoonIcon size={13} /> Escuro
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="appearance-label">Degradês prontos</div>
+                    <div className="preset-grid">
+                      {presets.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          className={`preset-chip ${
+                            gradient.id === preset.id ? "active" : ""
+                          }`}
+                          onClick={() => updateGradient(preset)}
+                          title={preset.label}
+                        >
+                          <span
+                            className="preset-swatch"
+                            style={{
+                              background: `linear-gradient(${preset.angle}deg, ${preset.grad1}, ${preset.grad2}, ${preset.grad3})`,
+                            }}
+                          />
+                          <span>{preset.label}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="appearance-label">
+                      Personalizar cores e ângulo
+                    </div>
+                    <div className="color-pickers-row">
+                      <label className="color-pill">
+                        <span>Cor 1</span>
+                        <input
+                          type="color"
+                          value={gradient.grad1}
+                          onChange={(e) =>
+                            updateGradient({
+                              ...gradient,
+                              id: "personalizado",
+                              label: "Personalizado",
+                              grad1: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="color-pill">
+                        <span>Cor 2</span>
+                        <input
+                          type="color"
+                          value={gradient.grad2}
+                          onChange={(e) =>
+                            updateGradient({
+                              ...gradient,
+                              id: "personalizado",
+                              label: "Personalizado",
+                              grad2: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="color-pill">
+                        <span>Cor 3</span>
+                        <input
+                          type="color"
+                          value={gradient.grad3}
+                          onChange={(e) =>
+                            updateGradient({
+                              ...gradient,
+                              id: "personalizado",
+                              label: "Personalizado",
+                              grad3: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+
+                    <div className="angle-row">
+                      <span>Ângulo ({gradient.angle}°)</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={360}
+                        value={gradient.angle}
+                        onChange={(e) =>
+                          updateGradient({
+                            ...gradient,
+                            id: "personalizado",
+                            label: "Personalizado",
+                            angle: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      className="soft-btn"
+                      style={{ width: "100%", fontSize: 11, padding: "6px 10px" }}
+                      onClick={resetGradient}
+                    >
+                      Restaurar padrão
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="icon-btn"
+                title="Criar post"
+                aria-label="Criar post"
+                onClick={handleFocusComposer}
+              >
+                <PlusIcon size={17} />
+              </button>
+
+              {profile ? (
+                <Link
+                  href={profileHref}
+                  title={`Perfil de ${profile.display_name}`}
+                  aria-label="Meu perfil"
+                >
+                  <img
+                    className="avatar"
+                    src={profile.avatar_url || DEFAULT_AVATAR_URL}
+                    alt={profile.display_name}
+                  />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="primary-btn"
+                  style={{ padding: "8px 14px", fontSize: 12 }}
+                  onClick={() => openAuthModal("login")}
+                >
+                  Entrar
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+        <div className="lace-trim" aria-hidden="true" />
+      </div>
 
       <div className="layout">
         <aside className="left-col">
@@ -221,7 +431,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                   <div>
                     <strong>Visitante</strong>
-                    <span>Modo leitura ☁️</span>
+                    <span className="inline-icon-text">
+                      Modo leitura <CloudIcon size={13} />
+                    </span>
                   </div>
                 </div>
               )}
@@ -231,7 +443,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href="/"
                   className={`nav-item ${pathname === "/" ? "active" : ""}`}
                 >
-                  <span className="nav-icon">⌂</span>Início
+                  <span className="nav-icon">
+                    <HomeIcon size={16} />
+                  </span>
+                  Início
                 </Link>
                 <Link
                   href="/explorar"
@@ -239,7 +454,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     pathname.startsWith("/explorar") ? "active" : ""
                   }`}
                 >
-                  <span className="nav-icon">⌕</span>Explorar
+                  <span className="nav-icon">
+                    <SearchIcon size={16} />
+                  </span>
+                  Explorar
                 </Link>
                 <Link
                   href="/mensagens"
@@ -247,7 +465,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     pathname.startsWith("/mensagens") ? "active" : ""
                   }`}
                 >
-                  <span className="nav-icon">✉</span>
+                  <span className="nav-icon">
+                    <EnvelopeIcon size={16} />
+                  </span>
                   Mensagens
                   {unreadDmCount > 0 && (
                     <span className="nav-badge">
@@ -261,7 +481,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     pathname.startsWith("/notificacoes") ? "active" : ""
                   }`}
                 >
-                  <span className="nav-icon">♡</span>
+                  <span className="nav-icon">
+                    <HeartIcon size={16} />
+                  </span>
                   Notificações
                   {unreadCount > 0 && (
                     <span className="nav-badge">
@@ -278,7 +500,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         : ""
                     }`}
                   >
-                    <span className="nav-icon">☺</span>Meu perfil
+                    <span className="nav-icon">
+                      <UserIcon size={16} />
+                    </span>
+                    Meu perfil
                   </Link>
                 ) : (
                   <button
@@ -286,7 +511,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="nav-item"
                     onClick={() => openAuthModal("login")}
                   >
-                    <span className="nav-icon">☺</span>Entrar / Criar conta
+                    <span className="nav-icon">
+                      <UserIcon size={16} />
+                    </span>
+                    Entrar / Criar conta
                   </button>
                 )}
               </nav>
@@ -299,7 +527,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     pathname.startsWith("/salvos") ? "active" : ""
                   }`}
                 >
-                  <span className="nav-icon">♧</span>Salvos
+                  <span className="nav-icon">
+                    <BookmarkIcon size={16} />
+                  </span>
+                  Salvos
                 </Link>
                 <Link
                   href="/rascunhos"
@@ -307,7 +538,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     pathname.startsWith("/rascunhos") ? "active" : ""
                   }`}
                 >
-                  <span className="nav-icon">✎</span>Rascunhos
+                  <span className="nav-icon">
+                    <PencilIcon size={16} />
+                  </span>
+                  Rascunhos
                 </Link>
                 {profile && (
                   <button
@@ -327,17 +561,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="side-label" style={{ marginTop: 0 }}>
                 Seu cantinho
               </div>
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "#9c8d98",
-                  lineHeight: 1.7,
-                }}
-              >
-                Feito com carinho e um pouquinho de glitter.{" "}
-                <span style={{ color: "#e98bb2" }}>♡</span>
+              <div className="side-note-copy">
+                <span className="inline-icon-text">
+                  Feito com carinho e um pouquinho de glitter.{" "}
+                  <HeartIcon size={13} filled />
+                </span>
                 <br />
-                <span style={{ fontSize: 10 }}>mimi social · v1.0</span>
+                <span style={{ fontSize: 10 }}>mimi social · v1.2</span>
               </div>
             </div>
           </div>
@@ -350,9 +580,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <aside className="right-col">
           <div className="card-slot">
             <div className="side-card spatial-card">
-              <h3 className="right-title">
-                Pessoas que você pode gostar{" "}
-                <span style={{ color: "#eda1be" }}>✿</span>
+              <h3 className="right-title inline-icon-text">
+                Pessoas que você pode gostar <FlowerIcon size={16} />
               </h3>
               {recommended.length > 0 ? (
                 <>
@@ -400,9 +629,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 </>
               ) : (
-                <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
-                  Novas pessoas reais aparecerão aqui conforme a comunidade
-                  crescer 🌱
+                <p
+                  className="inline-icon-text"
+                  style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}
+                >
+                  <span>
+                    Novas pessoas reais aparecerão aqui conforme a comunidade
+                    crescer <SproutIcon size={15} />
+                  </span>
                 </p>
               )}
             </div>
@@ -410,7 +644,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="card-slot">
             <div className="side-card spatial-card">
-              <h3 className="right-title">Tags fofinhas</h3>
+              <h3 className="right-title inline-icon-text">
+                Tags fofinhas <SparkleIcon size={15} />
+              </h3>
               {trending.length > 0 ? (
                 <div className="topics">
                   {trending.map((t) => (
@@ -425,7 +661,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               ) : (
                 <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
-                  Use #hashtags nos seus posts para inaugurarem os tópicos ✨
+                  Use #hashtags nos seus posts para inaugurarem os tópicos{" "}
+                  <SparkleIcon size={13} />
                 </p>
               )}
             </div>
@@ -436,31 +673,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link href="/diretrizes">Diretrizes</Link> ·{" "}
             <Link href="/privacidade">Privacidade</Link> ·{" "}
             <Link href="/termos">Termos</Link>
-            <br />© {new Date().getFullYear()} mimi — um lugar para florescer 🌷
+            <br />© {new Date().getFullYear()} mimi — um lugar para florescer{" "}
+            <FlowerIcon size={12} />
           </div>
         </aside>
       </div>
 
       <nav className="mobile-nav" aria-label="Navegação móvel">
         <Link href="/" className={pathname === "/" ? "active" : ""} aria-label="Início">
-          ⌂
+          <HomeIcon size={19} />
         </Link>
         <Link
           href="/explorar"
           className={pathname.startsWith("/explorar") ? "active" : ""}
           aria-label="Explorar"
         >
-          ⌕
+          <SearchIcon size={19} />
         </Link>
         <button type="button" aria-label="Criar post" onClick={handleFocusComposer}>
-          ＋
+          <PlusIcon size={19} />
         </button>
         <Link
           href="/mensagens"
           className={pathname.startsWith("/mensagens") ? "active" : ""}
           aria-label="Mensagens"
         >
-          ✉
+          <EnvelopeIcon size={19} />
           {unreadDmCount > 0 && (
             <span className="notif-badge" style={{ top: -2, right: 2 }}>
               {unreadDmCount > 9 ? "9+" : unreadDmCount}
@@ -472,7 +710,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className={pathname.startsWith("/notificacoes") ? "active" : ""}
           aria-label="Notificações"
         >
-          ♡
+          <HeartIcon size={19} />
           {unreadCount > 0 && (
             <span className="notif-badge" style={{ top: -2, right: 2 }}>
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -486,7 +724,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }
           aria-label="Meu perfil"
         >
-          ☺
+          <UserIcon size={19} />
         </Link>
       </nav>
     </div>

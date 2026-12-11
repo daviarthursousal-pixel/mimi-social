@@ -13,6 +13,13 @@ import {
 } from "@/lib/format";
 import { uploadMediaFile } from "@/lib/storage";
 import { useMimi } from "@/components/MimiContext";
+import {
+  FlowerIcon,
+  ImageIcon,
+  PencilIcon,
+  SmileIcon,
+  SparkleIcon,
+} from "@/components/MimiIcons";
 import type { PollDuration } from "@/types/database";
 
 interface PendingImage {
@@ -97,7 +104,7 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
     if (!files.length) return;
 
     if (pollOpen) {
-      showToast("Remova a enquete para anexar fotos 🌼");
+      showToast("Remova a enquete para anexar fotos");
       e.target.value = "";
       return;
     }
@@ -144,7 +151,7 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
 
   function togglePoll() {
     if (!pollOpen && images.length > 0) {
-      showToast("Cada post aceita ou fotos ou uma enquete 🌼");
+      showToast("Cada post aceita ou fotos ou uma enquete");
       return;
     }
     setPollOpen((v) => !v);
@@ -195,7 +202,7 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
       : [];
 
     if (!trimmed && images.length === 0 && cleanedPoll.length === 0) {
-      showToast("Escreva algo antes de salvar o rascunho ✏️");
+      showToast("Escreva algo antes de salvar o rascunho");
       return;
     }
 
@@ -223,7 +230,7 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
       }
 
       clearComposer();
-      showToast("Rascunho salvo com carinho ✏️");
+      showToast("Rascunho salvo com carinho");
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Erro ao salvar rascunho."
@@ -256,7 +263,7 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
     }
 
     if (!trimmed && images.length === 0 && !pollOpen) {
-      showToast("Escreva algo, escolha uma foto ou crie uma enquete 🌷");
+      showToast("Escreva algo, escolha uma foto ou crie uma enquete");
       return;
     }
 
@@ -317,7 +324,7 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
       }
 
       clearComposer();
-      showToast("Seu post já está no ar! ✨");
+      showToast("Seu post já está no ar!");
       await onPublished();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Erro ao publicar post.");
@@ -340,8 +347,11 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
           }}
         >
           <div>
-            <strong style={{ display: "block", fontSize: 15 }}>
-              Quer compartilhar seu momento? 🌸
+            <strong
+              className="inline-icon-text"
+              style={{ fontSize: 15 }}
+            >
+              Quer compartilhar seu momento? <FlowerIcon size={16} />
             </strong>
             <span style={{ color: "var(--muted)", fontSize: 12 }}>
               Entre ou crie sua conta para publicar textos, até 4 fotos e
@@ -350,10 +360,10 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
           </div>
           <button
             type="button"
-            className="primary-btn"
+            className="primary-btn inline-icon-text"
             onClick={() => openAuthModal("signup")}
           >
-            Entrar / Criar conta ✨
+            Entrar / Criar conta <SparkleIcon size={14} />
           </button>
         </div>
       </div>
@@ -374,7 +384,7 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
             id="postInput"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="O que está florescendo por aí? 🌷"
+            placeholder="O que está florescendo por aí?"
             maxLength={MAX_POST_LENGTH}
           />
         </div>
@@ -479,11 +489,11 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
 
         <div className="compose-tools">
           <label
-            className={`tool-btn ${images.length > 0 ? "active" : ""}`}
+            className={`tool-btn inline-icon-text ${images.length > 0 ? "active" : ""}`}
             htmlFor="imageFile"
             style={{ cursor: "pointer" }}
           >
-            ▧ Fotos ({images.length}/{MAX_POST_IMAGES})
+            <ImageIcon size={15} /> Fotos ({images.length}/{MAX_POST_IMAGES})
           </label>
           <input
             ref={fileInputRef}
@@ -497,11 +507,11 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
 
           <div className="emoji-wrap">
             <button
-              className="tool-btn"
+              className="tool-btn inline-icon-text"
               type="button"
               onClick={() => setEmojiOpen((v) => !v)}
             >
-              ☺ Emoji
+              <SmileIcon size={15} /> Emoji
             </button>
             {emojiOpen && (
               <div className="emoji-picker">
@@ -536,20 +546,26 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
             </span>
             <button
               type="button"
-              className="soft-btn"
+              className="soft-btn inline-icon-text"
               style={{ padding: "8px 12px", fontSize: 12 }}
               disabled={busy}
               onClick={() => void handleSaveDraft()}
             >
-              ✎ Rascunho
+              <PencilIcon size={13} /> Rascunho
             </button>
             <button
-              className="post-btn"
+              className="post-btn inline-icon-text"
               type="button"
               disabled={busy}
               onClick={() => void handlePublish()}
             >
-              {busy ? "Enviando..." : "Publicar ✨"}
+              {busy ? (
+                "Enviando..."
+              ) : (
+                <>
+                  Publicar <SparkleIcon size={14} />
+                </>
+              )}
             </button>
           </div>
         </div>
