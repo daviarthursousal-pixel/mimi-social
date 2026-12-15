@@ -967,3 +967,90 @@ export function WelcomeBowCrest({ className = "" }: { className?: string }) {
     </svg>
   );
 }
+
+export function CalendarIcon({ size = 17, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="3.5"
+        y="5"
+        width="17"
+        height="15.5"
+        rx="3.5"
+        fill="var(--icon-tint)"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <path
+        d="M3.5 9.8h17M8 3.2v3.2M16 3.2v3.2"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <circle cx="8.5" cy="14" r="1.15" fill="var(--pink-dark)" />
+      <circle cx="12" cy="14" r="1.15" fill="currentColor" />
+      <circle cx="15.5" cy="14" r="1.15" fill="currentColor" />
+      <circle cx="8.5" cy="17.3" r="1.15" fill="currentColor" />
+      <circle cx="12" cy="17.3" r="1.15" fill="var(--pink-dark)" />
+    </svg>
+  );
+}
+
+export function DropletIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 3.2C8.6 8.1 5.6 11.4 5.6 15a6.4 6.4 0 0 0 12.8 0c0-3.6-3-6.9-6.4-11.8Z"
+        fill="var(--icon-tint)"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function PillIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="3.5"
+        y="8.5"
+        width="17"
+        height="7"
+        rx="3.5"
+        transform="rotate(-35 12 12)"
+        fill="var(--icon-tint)"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <path
+        d="M10.1 9.4 13.9 14.6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}

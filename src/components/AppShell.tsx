@@ -15,6 +15,7 @@ import {
 import { useSpatialTilt } from "@/components/SpatialScene";
 import {
   BookmarkIcon,
+  CalendarIcon,
   CloudIcon,
   CompactLayoutIcon,
   EnvelopeIcon,
@@ -394,6 +395,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               />
             </form>
 
+            <Link
+              href="/calendario"
+              className={`topbar-cal-btn ${
+                pathname.startsWith("/calendario") ? "active" : ""
+              }`}
+              title="Abrir calendário do mimi"
+              aria-label="Calendário"
+            >
+              <CalendarIcon size={17} />
+              <span className="topbar-cal-label">Calendário</span>
+            </Link>
+
             <div className="top-actions" ref={appearanceRef}>
               <Link
                 href="/mensagens"
@@ -548,6 +561,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <SearchIcon size={16} />
                   </span>
                   Explorar
+                </Link>
+                <Link
+                  href="/calendario"
+                  className={`nav-item ${
+                    pathname.startsWith("/calendario") ? "active" : ""
+                  }`}
+                >
+                  <span className="nav-icon">
+                    <CalendarIcon size={16} />
+                  </span>
+                  Calendário
                 </Link>
                 <Link
                   href="/mensagens"
