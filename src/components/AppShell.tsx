@@ -423,41 +423,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               </Link>
 
-              <button
-                type="button"
-                className={`icon-btn compact-top-btn ${compactMode ? "active" : ""}`}
-                title={
-                  compactMode
-                    ? "Desativar modo compacto (voltar layout completo)"
-                    : "Ativar modo compacto (layout limpo estilo X)"
-                }
-                aria-label="Alternar modo compacto"
-                aria-pressed={compactMode}
-                onClick={toggleCompactMode}
-              >
-                <CompactLayoutIcon size={17} />
-              </button>
-
-              <button
-                type="button"
-                className="icon-btn"
-                title={
-                  theme === "dark"
-                    ? "Mudar para tema claro"
-                    : "Mudar para tema escuro"
-                }
-                aria-label="Alternar tema claro ou escuro"
-                onClick={toggleTheme}
-              >
-                {theme === "dark" ? <SunIcon size={17} /> : <MoonIcon size={17} />}
-              </button>
-
               <div className="appearance-wrap">
                 <button
                   type="button"
                   className={`icon-btn ${appearanceOpen ? "active" : ""}`}
-                  title="Personalizar degradê do fundo"
-                  aria-label="Personalizar degradê do fundo"
+                  title="Aparência, tema e modo compacto"
+                  aria-label="Aparência, tema e modo compacto"
                   aria-expanded={appearanceOpen}
                   onClick={() => setAppearanceOpen((v) => !v)}
                 >
