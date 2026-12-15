@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeForYouScore, PAGE_SIZE } from "@/lib/format";
+import { extractQuoteFromContent } from "@/lib/quote-fallback";
 import type {
   CommentView,
   DraftView,
@@ -174,10 +175,17 @@ export async function hydratePosts(
     }
   }
 
+  const extractedQuotes = rawItems.map((item) =>
+    extractQuoteFromContent(
+      item.post.content ?? "",
+      item.post.quoted_post_id ?? null
+    )
+  );
+
   const quotedIds = Array.from(
     new Set(
-      rawItems
-        .map((item) => item.post.quoted_post_id)
+      extractedQuotes
+        .map((q) => q.quotedPostId)
         .filter((id): id is string => typeof id === "string" && id.length > 0),
     ),
   );
@@ -237,10 +245,11 @@ export async function hydratePosts(
       author: QuotedPostView["author"] | null;
     }>) {
       if (!q.author) continue;
+      const cleanedQuoted = extractQuoteFromContent(q.content ?? "");
       quotedById.set(q.id, {
         id: q.id,
         author_id: q.author_id,
-        content: q.content,
+        content: cleanedQuoted.cleanContent,
         image_urls: q.image_urls ?? [],
         video_url: q.video_url ?? null,
         created_at: q.created_at,
@@ -250,8 +259,9 @@ export async function hydratePosts(
   }
 
   return rawItems
-    .filter((item) => item.post.author !== null)
-    .map((item) => {
+    .map((item, idx) => ({ item, quoteMeta: extractedQuotes[idx] }))
+    .filter(({ item }) => item.post.author !== null)
+    .map(({ item, quoteMeta }) => {
       const likeInfo = likesByPost.get(item.post.id) ?? {
         count: 0,
         likedByMe: false,
@@ -260,16 +270,17 @@ export async function hydratePosts(
         count: 0,
         repostedByMe: false,
       };
-      const quotedId = item.post.quoted_post_id ?? null;
+      const quotedId = quoteMeta.quotedPostId;
       return {
         id: item.post.id,
         feed_item_id: item.feed_item_id,
         author_id: item.post.author_id,
-        content: item.post.content,
+        content: quoteMeta.cleanContent,
         image_urls: item.post.image_urls ?? [],
         video_url: item.post.video_url ?? null,
         quoted_post_id: quotedId,
         quoted_post: quotedId ? (quotedById.get(quotedId) ?? null) : null,
+        quote_stored_in_content: quoteMeta.usedContentToken,
         hashtags: item.post.hashtags ?? [],
         has_poll: item.post.has_poll,
         edited_at: item.post.edited_at,

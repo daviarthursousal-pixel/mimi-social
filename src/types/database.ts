@@ -73,6 +73,7 @@ export interface PostView {
   video_url?: string | null;
   quoted_post_id?: string | null;
   quoted_post?: QuotedPostView | null;
+  quote_stored_in_content?: boolean;
   hashtags: string[];
   has_poll: boolean;
   edited_at: string | null;

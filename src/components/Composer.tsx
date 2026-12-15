@@ -12,7 +12,11 @@ import {
   validateVideoFile,
 } from "@/lib/format";
 import { uploadMediaFile, uploadPostVideoFile } from "@/lib/storage";
-import { fetchSinglePost } from "@/lib/feed-data";
+import {
+  fetchSinglePost,
+  isMissingV2PostColumnError,
+} from "@/lib/feed-data";
+import { buildQuoteFallbackContent } from "@/lib/quote-fallback";
 import { useMimi } from "@/components/MimiContext";
 import { EmojiKaomojiPicker } from "@/components/EmojiKaomojiPicker";
 import { MentionAutocomplete } from "@/components/MentionAutocomplete";
@@ -49,6 +53,8 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const emojiWrapRef = useRef<HTMLDivElement>(null);
+  const quotingPostRef = useRef(quotingPost);
+  quotingPostRef.current = quotingPost;
 
   const [text, setText] = useState("");
   const [cursorPos, setCursorPos] = useState<number | null>(null);
@@ -64,20 +70,41 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("compose") === "1") {
+    const url = new URL(window.location.href);
+    const hasCompose = url.searchParams.get("compose") === "1";
+    const quoteId = url.searchParams.get("quote");
+    if (!hasCompose && !quoteId) return;
+
+    if (hasCompose) url.searchParams.delete("compose");
+    if (quoteId) url.searchParams.delete("quote");
+    const nextSearch = url.searchParams.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${url.pathname}${nextSearch ? `?${nextSearch}` : ""}${url.hash}`
+    );
+
+    if (hasCompose) {
       setTimeout(() => textareaRef.current?.focus(), 120);
     }
-    const quoteId = params.get("quote");
-    if (quoteId && !quotingPost) {
-      fetchSinglePost(supabase, quoteId, profile?.id ?? null).then((post) => {
-        if (post) {
-          setQuotingPost(post);
-          setTimeout(() => textareaRef.current?.focus(), 140);
-        }
-      });
+
+    if (quoteId && !quotingPostRef.current) {
+      let active = true;
+      fetchSinglePost(supabase, quoteId, profile?.id ?? null)
+        .then((post) => {
+          if (active && post) {
+            setQuotingPost(post);
+            setTimeout(() => textareaRef.current?.focus(), 140);
+          }
+        })
+        .catch(() => {
+          // Ignora falha ao carregar o post citado para manter o composer utilizável
+        });
+      return () => {
+        active = false;
+      };
     }
-  }, [profile?.id, quotingPost, setQuotingPost, supabase]);
+  }, [profile?.id, setQuotingPost, supabase]);
 
   useEffect(() => {
     if (quotingPost) {
@@ -377,11 +404,34 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
         insertPayload.quoted_post_id = quotingPost.id;
       }
 
-      const { data: postRow, error: postErr } = await supabase
+      let { data: postRow, error: postErr } = await supabase
         .from("posts")
         .insert(insertPayload)
         .select("id")
         .single();
+
+      if (postErr && isMissingV2PostColumnError(postErr)) {
+        if (uploadedVideoUrl) {
+          throw new Error(
+            "Para publicar vídeos, execute a migração 0005_social_v2.sql no Supabase."
+          );
+        }
+        if (quotingPost) {
+          const legacyRes = await supabase
+            .from("posts")
+            .insert({
+              author_id: profile.id,
+              content: buildQuoteFallbackContent(trimmed, quotingPost.id),
+              image_urls: imageUrls,
+              hashtags,
+              has_poll: pollOpen,
+            })
+            .select("id")
+            .single();
+          postRow = legacyRes.data;
+          postErr = legacyRes.error;
+        }
+      }
 
       if (postErr || !postRow) {
         throw new Error(postErr?.message || "Erro ao criar post.");
@@ -538,8 +588,18 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
                 Remover quote
               </button>
             </div>
-            {quotingPost.content && (
+            {quotingPost.content ? (
               <p className="quoted-post-body">{quotingPost.content}</p>
+            ) : (
+              <p className="quoted-post-body" style={{ color: "var(--muted)" }}>
+                {quotingPost.image_urls.length > 0
+                  ? "Post com fotos"
+                  : quotingPost.video_url
+                    ? "Post com vídeo"
+                    : quotingPost.has_poll
+                      ? "Post com enquete"
+                      : "Post citado"}
+              </p>
             )}
           </div>
         )}

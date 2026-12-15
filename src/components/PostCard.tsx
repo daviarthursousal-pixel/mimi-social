@@ -12,6 +12,7 @@ import {
   pollExpiryLabel,
 } from "@/lib/format";
 import { fetchPostComments } from "@/lib/feed-data";
+import { buildQuoteFallbackContent } from "@/lib/quote-fallback";
 import { downloadPostToDevice } from "@/lib/post-download";
 import { useMimi } from "@/components/MimiContext";
 import { MentionAutocomplete } from "@/components/MentionAutocomplete";
@@ -24,11 +25,11 @@ import {
 } from "@/components/MimiIcons";
 import type { CommentView, PostView } from "@/types/database";
 
-function renderFormattedText(content: string) {
+function renderFormattedText(content: string, linkify = true) {
   const parts = content.split(/(#[a-zA-Z0-9_À-ÿ]+|@[a-zA-Z0-9._]{2,24})/g);
   return parts.map((part, idx) => {
     if (part.startsWith("#") && part.length > 1) {
-      return (
+      return linkify ? (
         <Link
           key={idx}
           href={`/explorar?q=${encodeURIComponent(part)}`}
@@ -36,11 +37,15 @@ function renderFormattedText(content: string) {
         >
           {part}
         </Link>
+      ) : (
+        <span key={idx} className="hashtag">
+          {part}
+        </span>
       );
     }
     if (part.startsWith("@") && part.length > 2) {
       const handle = part.slice(1).toLowerCase();
-      return (
+      return linkify ? (
         <Link
           key={idx}
           href={`/u/${encodeURIComponent(handle)}`}
@@ -48,6 +53,10 @@ function renderFormattedText(content: string) {
         >
           {part}
         </Link>
+      ) : (
+        <span key={idx} className="mention">
+          {part}
+        </span>
       );
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
@@ -425,18 +434,23 @@ export function PostCard({
   async function handleSaveEdit() {
     if (!profile || !isOwner) return;
     const trimmed = editText.trim();
-    if (!trimmed && post.image_urls.length === 0 && !post.has_poll) {
+    const hasQuoted = Boolean(post.quoted_post_id || post.quoted_post);
+    if (!trimmed && post.image_urls.length === 0 && !post.has_poll && !hasQuoted) {
       showToast("O post não pode ficar vazio.");
       return;
     }
 
     const hashtags = extractHashtags(trimmed);
     const editedAt = new Date().toISOString();
+    const persistedContent =
+      post.quote_stored_in_content && post.quoted_post_id
+        ? buildQuoteFallbackContent(trimmed, post.quoted_post_id)
+        : trimmed;
 
     const { error } = await supabase
       .from("posts")
       .update({
-        content: trimmed,
+        content: persistedContent,
         hashtags,
         edited_at: editedAt,
       })
@@ -747,7 +761,7 @@ export function PostCard({
             </div>
             {post.quoted_post.content && (
               <p className="quoted-post-body">
-                {renderFormattedText(post.quoted_post.content)}
+                {renderFormattedText(post.quoted_post.content, false)}
               </p>
             )}
             {post.quoted_post.image_urls.length > 0 && (

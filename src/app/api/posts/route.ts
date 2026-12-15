@@ -6,7 +6,12 @@ import {
   parseJsonBody,
   recordApiMetric,
 } from "@/lib/api-server";
-import { fetchFeedPage, fetchSinglePost } from "@/lib/feed-data";
+import {
+  fetchFeedPage,
+  fetchSinglePost,
+  isMissingV2PostColumnError,
+} from "@/lib/feed-data";
+import { buildQuoteFallbackContent } from "@/lib/quote-fallback";
 import {
   computePollExpiresAt,
   extractHashtags,
@@ -193,11 +198,37 @@ export async function POST(request: Request) {
     if (videoUrl) insertPayload.video_url = videoUrl;
     if (quotedPostId) insertPayload.quoted_post_id = quotedPostId;
 
-    const { data: postRow, error: postErr } = await supabase
+    let { data: postRow, error: postErr } = await supabase
       .from("posts")
       .insert(insertPayload)
       .select("id")
       .single();
+
+    if (postErr && isMissingV2PostColumnError(postErr)) {
+      if (videoUrl) {
+        recordApiMetric("posts.create", "error", startedAt);
+        return jsonError(
+          "Para publicar vídeos, execute a migração 0005_social_v2.sql no Supabase.",
+          400,
+          "migration_required"
+        );
+      }
+      if (quotedPostId) {
+        const legacyRes = await supabase
+          .from("posts")
+          .insert({
+            author_id: user.id,
+            content: buildQuoteFallbackContent(content, quotedPostId),
+            image_urls: imageUrls,
+            hashtags,
+            has_poll: hasPollInput,
+          })
+          .select("id")
+          .single();
+        postRow = legacyRes.data;
+        postErr = legacyRes.error;
+      }
+    }
 
     if (postErr || !postRow) {
       recordApiMetric("posts.create", "error", startedAt);
