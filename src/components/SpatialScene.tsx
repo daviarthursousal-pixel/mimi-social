@@ -63,10 +63,10 @@ export function useSpatialTilt(
       card.dataset.tiltBound = "1";
 
       const maxTilt = card.classList.contains("composer")
-        ? 2.5
+        ? 1.2
         : card.classList.contains("welcome")
-        ? 7.5
-        : 6.5;
+        ? 2.2
+        : 1.8;
 
       const onEnter = () => {
         card.style.willChange = "transform";
@@ -79,13 +79,13 @@ export function useSpatialTilt(
         const ny = (e.clientY - r.top) / r.height - 0.5;
         card.style.setProperty("--mx", `${((nx + 0.5) * 100).toFixed(1)}%`);
         card.style.setProperty("--my", `${((ny + 0.5) * 100).toFixed(1)}%`);
-        card.style.setProperty("--glare-opacity", "1");
+        card.style.setProperty("--glare-opacity", "0.35");
 
         gsap.to(card, {
           rotateY: nx * maxTilt * 2,
           rotateX: -ny * maxTilt * 2,
-          z: 12,
-          transformPerspective: 1100,
+          z: 4,
+          transformPerspective: 1200,
           duration: 0.35,
           ease: "power2.out",
           overwrite: "auto",
@@ -165,28 +165,21 @@ export function useFeedAnimations(
       });
       gsap.set(cards, {
         opacity: 0,
-        y: 44,
-        rotateX: 15,
-        rotateY: -5,
-        z: -36,
-        transformPerspective: 1050,
+        y: 16,
       });
 
       const batchTriggers = ScrollTrigger.batch(cards, {
-        start: "top 92%",
+        start: "top 94%",
         once: true,
         onEnter: (batch) => {
           batch.forEach((el) => {
-            (el as HTMLElement).style.willChange = "transform";
+            (el as HTMLElement).style.willChange = "transform, opacity";
           });
           gsap.to(batch, {
             opacity: 1,
             y: 0,
-            rotateX: 0,
-            rotateY: 0,
-            z: 0,
-            duration: 0.7,
-            stagger: 0.1,
+            duration: 0.36,
+            stagger: 0.05,
             ease: "power3.out",
             clearProps: "transform",
             onComplete: () => {
@@ -236,10 +229,10 @@ export function useFeedAnimations(
 
 export function SpatialBackground() {
   const bgRef = useRef<HTMLDivElement>(null);
-  const { compactMode } = useMimi();
+  const { compactMode, bgPattern } = useMimi();
 
   useEffect(() => {
-    if (compactMode) return;
+    if (compactMode || bgPattern !== "sparkles") return;
     const bg = bgRef.current;
     if (!bg) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -249,11 +242,11 @@ export function SpatialBackground() {
     const starNodes = Array.from(bg.querySelectorAll<HTMLElement>(".bg-star"));
     const floatTweens = starNodes.map((star, idx) =>
       gsap.to(star, {
-        y: idx % 2 === 0 ? -14 : 14,
-        x: idx % 3 === 0 ? 8 : -8,
-        rotation: idx % 2 === 0 ? 18 : -18,
-        scale: 1.15,
-        opacity: 0.92,
+        y: idx % 2 === 0 ? -12 : 12,
+        x: idx % 3 === 0 ? 7 : -7,
+        rotation: idx % 2 === 0 ? 15 : -15,
+        scale: 1.12,
+        opacity: 0.85,
         duration: BG_STARS[idx]?.duration ?? 5,
         delay: BG_STARS[idx]?.delay ?? 0,
         repeat: -1,
@@ -264,8 +257,8 @@ export function SpatialBackground() {
 
     const onPointerMove = (e: PointerEvent) => {
       if (document.querySelector(".modal-backdrop")) return;
-      const dx = (e.clientX / window.innerWidth - 0.5) * 28;
-      const dy = (e.clientY / window.innerHeight - 0.5) * 22;
+      const dx = (e.clientX / window.innerWidth - 0.5) * 22;
+      const dy = (e.clientY / window.innerHeight - 0.5) * 18;
       starNodes.forEach((el, idx) => {
         const depth = BG_STARS[idx]?.depth ?? 0.6;
         gsap.to(el, {
@@ -288,31 +281,41 @@ export function SpatialBackground() {
         window.removeEventListener("pointermove", onPointerMove);
       }
     };
-  }, [compactMode]);
+  }, [compactMode, bgPattern]);
 
   if (compactMode) return null;
 
   return (
-    <div className="spatial-bg" ref={bgRef} aria-hidden="true">
-      {BG_STARS.map((star, idx) => (
-        <span
-          key={idx}
-          className={`bg-star tint-${star.tint}`}
-          style={{
-            top: star.top,
-            left: star.left,
-            width: star.size,
-            height: star.size,
-          }}
-        >
-          <svg viewBox="0 0 24 24" fill="none" width="100%" height="100%">
-            <path
-              d="M12 2 14.2 9.8 22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"
-              fill="currentColor"
-            />
-          </svg>
-        </span>
-      ))}
-    </div>
+    <>
+      {bgPattern !== "none" && bgPattern !== "sparkles" && (
+        <div
+          className={`bg-pattern-layer pattern-${bgPattern}`}
+          aria-hidden="true"
+        />
+      )}
+      {bgPattern === "sparkles" && (
+        <div className="spatial-bg" ref={bgRef} aria-hidden="true">
+          {BG_STARS.map((star, idx) => (
+            <span
+              key={idx}
+              className={`bg-star tint-${star.tint}`}
+              style={{
+                top: star.top,
+                left: star.left,
+                width: star.size,
+                height: star.size,
+              }}
+            >
+              <svg viewBox="0 0 24 24" fill="none" width="100%" height="100%">
+                <path
+                  d="M12 2 14.2 9.8 22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

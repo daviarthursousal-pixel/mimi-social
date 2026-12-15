@@ -12,6 +12,7 @@ import {
   FlowerIcon,
   SparkleIcon,
   SproutIcon,
+  WelcomeBowCrest,
 } from "@/components/MimiIcons";
 import type { FeedTab, PostView } from "@/types/database";
 
@@ -76,20 +77,15 @@ export function FeedView() {
       <div className="card-slot welcome-feed-slot">
         <div className="welcome spatial-card">
           <div className="welcome-copy">
-            <h1 className="inline-icon-text">
+            <h1>
               {profile
                 ? `Oi, ${profile.display_name}! Que bom te ver`
-                : "Bem-vinda ao mimi"}{" "}
-              <CloudIcon size={20} />
+                : "Bem-vinda ao mimi"}
             </h1>
             <p>Seu cantinho favorito da internet para florescer e compartilhar.</p>
           </div>
-          <div className="welcome-iso" aria-hidden="true">
-            <div className="iso-layer l1" />
-            <div className="iso-layer l2" />
-            <div className="iso-layer l3">
-              <FlowerIcon size={22} />
-            </div>
+          <div className="welcome-emblem" aria-hidden="true">
+            <WelcomeBowCrest />
           </div>
         </div>
       </div>

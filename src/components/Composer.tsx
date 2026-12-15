@@ -21,9 +21,9 @@ import { useMimi } from "@/components/MimiContext";
 import { EmojiKaomojiPicker } from "@/components/EmojiKaomojiPicker";
 import { MentionAutocomplete } from "@/components/MentionAutocomplete";
 import {
-  FlowerIcon,
   ImageIcon,
   PencilIcon,
+  PollIcon,
   SmileIcon,
   SparkleIcon,
   VideoIcon,
@@ -485,34 +485,20 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
   if (!profile) {
     return (
       <div className="card-slot" style={{ position: "relative", zIndex: 6 }}>
-        <div
-          className="card composer spatial-card"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 14,
-            flexWrap: "wrap",
-          }}
-        >
-          <div>
-            <strong
-              className="inline-icon-text"
-              style={{ fontSize: 15 }}
-            >
-              Quer compartilhar seu momento? <FlowerIcon size={16} />
-            </strong>
-            <span style={{ color: "var(--muted)", fontSize: 12 }}>
+        <div className="card composer guest-composer-card spatial-card">
+          <div className="guest-composer-copy">
+            <strong>Quer compartilhar seu momento?</strong>
+            <p>
               Entre ou crie sua conta para publicar textos, até 4 fotos e
               enquetes.
-            </span>
+            </p>
           </div>
           <button
             type="button"
-            className="primary-btn inline-icon-text"
+            className="primary-btn"
             onClick={() => openAuthModal("signup")}
           >
-            Entrar / Criar conta <SparkleIcon size={14} />
+            Entrar / Criar conta
           </button>
         </div>
       </div>
@@ -769,11 +755,11 @@ export function Composer({ onPublished }: { onPublished: () => Promise<void> }) 
           </div>
 
           <button
-            className={`tool-btn ${pollOpen ? "active" : ""}`}
+            className={`tool-btn inline-icon-text ${pollOpen ? "active" : ""}`}
             type="button"
             onClick={togglePoll}
           >
-            ▤ Enquete
+            <PollIcon size={15} /> Enquete
           </button>
 
           <div className="compose-actions-right">

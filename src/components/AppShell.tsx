@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { DEFAULT_AVATAR_URL } from "@/lib/format";
 import { fetchSidebarDiscovery } from "@/lib/feed-data";
 import {
+  BG_PATTERN_OPTIONS,
   DARK_GRADIENT_PRESETS,
   LIGHT_GRADIENT_PRESETS,
   useMimi,
@@ -20,6 +21,7 @@ import {
   FlowerIcon,
   HeartIcon,
   HomeIcon,
+  LogoutIcon,
   MoonIcon,
   PaletteIcon,
   PencilIcon,
@@ -51,6 +53,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     toggleCompactMode,
     gradient,
     updateGradient,
+    bgPattern,
+    updateBgPattern,
     resetGradient,
   } = useMimi();
 
@@ -176,10 +180,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         className={`appearance-popover ${extraClass}`}
         role="dialog"
-        aria-label="Aparência e degradê"
+        aria-label="Aparência e fundo"
       >
         <div className="appearance-head">
-          <strong>Aparência</strong>
+          <strong>Aparência e fundo</strong>
           <div className="theme-seg">
             <button
               type="button"
@@ -221,35 +225,60 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </button>
 
-        <div className="appearance-label">Degradês prontos</div>
-        <div className="preset-grid">
+        <div className="appearance-label-row">
+          <span className="appearance-label">Gradientes</span>
+          <span className="appearance-active-name">{gradient.label}</span>
+        </div>
+        <div className="preset-swatch-grid">
           {presets.map((preset) => (
             <button
               key={preset.id}
               type="button"
-              className={`preset-chip ${
+              className={`preset-swatch-btn ${
                 gradient.id === preset.id ? "active" : ""
               }`}
               onClick={() => updateGradient(preset)}
               title={preset.label}
+              aria-label={preset.label}
+              aria-pressed={gradient.id === preset.id}
             >
               <span
-                className="preset-swatch"
+                className="preset-swatch-fill"
                 style={{
                   background: `linear-gradient(${preset.angle}deg, ${preset.grad1}, ${preset.grad2}, ${preset.grad3})`,
                 }}
               />
-              <span>{preset.label}</span>
             </button>
           ))}
         </div>
 
-        <div className="appearance-label">Personalizar cores e ângulo</div>
+        <div className="appearance-label">Padronagem</div>
+        <div className="pattern-grid">
+          {BG_PATTERN_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={`pattern-chip ${bgPattern === opt.id ? "active" : ""}`}
+              aria-pressed={bgPattern === opt.id}
+              onClick={() => updateBgPattern(opt.id)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="appearance-label">Cores</div>
         <div className="color-pickers-row">
           <label className="color-pill">
+            <span
+              className="color-dot-preview"
+              style={{ background: gradient.grad1 }}
+              aria-hidden="true"
+            />
             <span>Cor 1</span>
             <input
               type="color"
+              aria-label="Cor 1 do degradê"
               value={gradient.grad1}
               onChange={(e) =>
                 updateGradient({
@@ -262,9 +291,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           </label>
           <label className="color-pill">
+            <span
+              className="color-dot-preview"
+              style={{ background: gradient.grad2 }}
+              aria-hidden="true"
+            />
             <span>Cor 2</span>
             <input
               type="color"
+              aria-label="Cor 2 do degradê"
               value={gradient.grad2}
               onChange={(e) =>
                 updateGradient({
@@ -277,9 +312,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           </label>
           <label className="color-pill">
+            <span
+              className="color-dot-preview"
+              style={{ background: gradient.grad3 }}
+              aria-hidden="true"
+            />
             <span>Cor 3</span>
             <input
               type="color"
+              aria-label="Cor 3 do degradê"
               value={gradient.grad3}
               onChange={(e) =>
                 updateGradient({
@@ -294,9 +335,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="angle-row">
-          <span>Ângulo ({gradient.angle}°)</span>
+          <div className="appearance-label-row">
+            <span>Ângulo</span>
+            <span className="appearance-active-name">{gradient.angle}°</span>
+          </div>
           <input
             type="range"
+            aria-label="Ângulo do degradê"
             min={0}
             max={360}
             value={gradient.angle}
@@ -314,7 +359,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           className="soft-btn"
-          style={{ width: "100%", fontSize: 11, padding: "6px 10px" }}
+          style={{ width: "100%", fontSize: 12, padding: "8px 12px" }}
           onClick={resetGradient}
         >
           Restaurar padrão
@@ -366,7 +411,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <Link
                 href="/notificacoes"
-                className="icon-btn"
+                className="icon-btn notif-top-btn"
                 title="Notificações"
                 aria-label="Notificações"
               >
@@ -380,7 +425,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <button
                 type="button"
-                className={`icon-btn ${compactMode ? "active" : ""}`}
+                className={`icon-btn compact-top-btn ${compactMode ? "active" : ""}`}
                 title={
                   compactMode
                     ? "Desativar modo compacto (voltar layout completo)"
@@ -424,7 +469,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <button
                 type="button"
-                className="icon-btn"
+                className="icon-btn compose-top-btn"
                 title="Criar post"
                 aria-label="Criar post"
                 onClick={handleFocusComposer}
@@ -586,7 +631,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span className="nav-icon">
                       <UserIcon size={16} />
                     </span>
-                    Entrar / Criar conta
+                    Entrar
                   </button>
                 )}
               </nav>
@@ -621,7 +666,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="nav-item"
                     onClick={() => void signOut()}
                   >
-                    <span className="nav-icon">↪</span>Sair
+                    <span className="nav-icon">
+                      <LogoutIcon size={16} />
+                    </span>
+                    Sair
                   </button>
                 )}
               </nav>

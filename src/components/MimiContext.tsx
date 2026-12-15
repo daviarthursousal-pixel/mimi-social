@@ -17,6 +17,16 @@ import { CallProvider } from "@/components/CallContext";
 
 export type ThemeMode = "light" | "dark";
 
+export type BgPattern = "none" | "dots" | "gingham" | "grid" | "sparkles";
+
+export const BG_PATTERN_OPTIONS: Array<{ id: BgPattern; label: string }> = [
+  { id: "none", label: "Liso" },
+  { id: "dots", label: "Poá" },
+  { id: "gingham", label: "Xadrez" },
+  { id: "grid", label: "Pontilhado" },
+  { id: "sparkles", label: "Estrelinhas" },
+];
+
 export interface GradientConfig {
   id: string;
   label: string;
@@ -122,6 +132,8 @@ interface MimiContextValue {
   setThemeMode: (mode: ThemeMode) => void;
   gradient: GradientConfig;
   updateGradient: (next: GradientConfig) => void;
+  bgPattern: BgPattern;
+  updateBgPattern: (pattern: BgPattern) => void;
   resetGradient: () => void;
 }
 
@@ -172,11 +184,12 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("light");
   const [compactMode, setCompactModeState] = useState(false);
+  const [bgPattern, setBgPattern] = useState<BgPattern>("dots");
   const [gradient, setGradient] = useState<GradientConfig>(
     LIGHT_GRADIENT_PRESETS[0]
   );
 
-  // Hydrate saved theme & gradient from localStorage
+  // Hydrate saved theme, pattern & gradient from localStorage
   useEffect(() => {
     if (typeof window === "undefined") return;
     const savedTheme = window.localStorage.getItem("mimi_theme");
@@ -188,6 +201,17 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
         ? savedCompact === "1"
         : window.localStorage.getItem("mimi_fast_mode") === "1";
     setCompactModeState(initialCompact);
+
+    const savedPattern = window.localStorage.getItem("mimi_bg_pattern");
+    if (
+      savedPattern === "none" ||
+      savedPattern === "dots" ||
+      savedPattern === "gingham" ||
+      savedPattern === "grid" ||
+      savedPattern === "sparkles"
+    ) {
+      setBgPattern(savedPattern);
+    }
 
     const savedGradRaw = window.localStorage.getItem("mimi_gradient");
     if (savedGradRaw) {
@@ -215,12 +239,13 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  // Apply theme, compactMode & gradient CSS variables to root document
+  // Apply theme, compactMode, pattern & gradient CSS variables to root document
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     root.dataset.theme = theme;
     root.dataset.compactMode = compactMode ? "1" : "0";
+    root.dataset.bgPattern = bgPattern;
     root.style.setProperty("--bg-grad-1", gradient.grad1);
     root.style.setProperty("--bg-grad-2", gradient.grad2);
     root.style.setProperty("--bg-grad-3", gradient.grad3);
@@ -228,7 +253,7 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined") {
       window.MimiAndroid?.setTheme?.(theme);
     }
-  }, [theme, compactMode, gradient]);
+  }, [theme, compactMode, bgPattern, gradient]);
 
   const setCompactMode = useCallback((enabled: boolean) => {
     setCompactModeState(enabled);
@@ -278,11 +303,19 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const updateBgPattern = useCallback((next: BgPattern) => {
+    setBgPattern(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("mimi_bg_pattern", next);
+    }
+  }, []);
+
   const resetGradient = useCallback(() => {
     const def =
       theme === "dark" ? DARK_GRADIENT_PRESETS[0] : LIGHT_GRADIENT_PRESETS[0];
     updateGradient(def);
-  }, [theme, updateGradient]);
+    updateBgPattern("dots");
+  }, [theme, updateGradient, updateBgPattern]);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -546,6 +579,8 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
         setThemeMode,
         gradient,
         updateGradient,
+        bgPattern,
+        updateBgPattern,
         resetGradient,
       }}
     >

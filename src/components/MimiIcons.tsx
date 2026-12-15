@@ -146,8 +146,8 @@ export function HeartIcon({
     >
       <path
         d="M12 20.2s-7.4-4.7-9.1-9C1.7 8 3.9 4.8 7.2 4.8c2 0 3.7 1.1 4.8 2.7 1.1-1.6 2.8-2.7 4.8-2.7 3.3 0 5.5 3.2 4.3 6.4-1.7 4.3-9.1 9-9.1 9Z"
-        fill={filled ? "#f38db7" : "#ffe4f0"}
-        stroke="#df6396"
+        fill={filled ? "var(--pink)" : "var(--icon-tint)"}
+        stroke="var(--pink-dark)"
         strokeWidth="1.7"
         strokeLinejoin="round"
       />
@@ -171,7 +171,7 @@ export function EnvelopeIcon({ size = 17, className = "" }: IconProps) {
         width="18"
         height="13"
         rx="3.2"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.7"
       />
@@ -198,7 +198,7 @@ export function HomeIcon({ size = 17, className = "" }: IconProps) {
     >
       <path
         d="M4 10.6 12 4l8 6.6V19a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 19v-8.4Z"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.7"
         strokeLinejoin="round"
@@ -228,7 +228,7 @@ export function SearchIcon({ size = 17, className = "" }: IconProps) {
         cx="10.8"
         cy="10.8"
         r="6.2"
-        fill="#f7f1ff"
+        fill="var(--icon-tint-lav)"
         stroke="currentColor"
         strokeWidth="1.8"
       />
@@ -256,7 +256,7 @@ export function UserIcon({ size = 17, className = "" }: IconProps) {
         cx="12"
         cy="8.3"
         r="3.7"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.7"
       />
@@ -286,7 +286,7 @@ export function BookmarkIcon({
     >
       <path
         d="M6.5 4.5h11a1.5 1.5 0 0 1 1.5 1.5v14l-7-4.4L5 20V6a1.5 1.5 0 0 1 1.5-1.5Z"
-        fill={filled ? "#f38db7" : "#ffeef6"}
+        fill={filled ? "var(--pink)" : "var(--icon-tint)"}
         stroke="currentColor"
         strokeWidth="1.7"
         strokeLinejoin="round"
@@ -307,7 +307,7 @@ export function PencilIcon({ size = 16, className = "" }: IconProps) {
     >
       <path
         d="m15.8 4.8 3.4 3.4L8.4 19l-4.2.8.8-4.2L15.8 4.8Z"
-        fill="#fff1d6"
+        fill="var(--icon-tint-warm)"
         stroke="currentColor"
         strokeWidth="1.7"
         strokeLinejoin="round"
@@ -348,7 +348,7 @@ export function MoonIcon({ size = 17, className = "" }: IconProps) {
     >
       <path
         d="M19.5 14.5A7.8 7.8 0 0 1 9.5 4.5a7.8 7.8 0 1 0 10 10Z"
-        fill="#e9dcff"
+        fill="var(--icon-tint-lav)"
         stroke="currentColor"
         strokeWidth="1.7"
         strokeLinejoin="round"
@@ -371,7 +371,7 @@ export function SunIcon({ size = 17, className = "" }: IconProps) {
         cx="12"
         cy="12"
         r="4.2"
-        fill="#ffe8a3"
+        fill="var(--icon-tint-warm)"
         stroke="currentColor"
         strokeWidth="1.7"
       />
@@ -397,7 +397,7 @@ export function PaletteIcon({ size = 17, className = "" }: IconProps) {
     >
       <path
         d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2.1-.9 2.1-1.9 0-.6-.2-1-.4-1.4-.3-.5-.1-1.2.6-1.2h2.1a4.1 4.1 0 0 0 4.1-4.1c0-4.7-3.8-8.4-8.5-8.4Z"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.6"
       />
@@ -423,14 +423,14 @@ export function CompassIcon({ size = 17, className = "" }: IconProps) {
         cx="12"
         cy="12"
         r="8.5"
-        fill="#f3ebff"
-        stroke="#9f7aea"
+        fill="var(--icon-tint-lav)"
+        stroke="var(--lav-stroke, #9f7aea)"
         strokeWidth="1.6"
       />
       <path
         d="m15.4 8.6-2 4.8-4.8 2 2-4.8 4.8-2Z"
-        fill="#ffd2e6"
-        stroke="#df6396"
+        fill="var(--icon-tint)"
+        stroke="var(--pink-dark)"
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
@@ -454,7 +454,7 @@ export function ImageIcon({ size = 16, className = "" }: IconProps) {
         width="17"
         height="15"
         rx="3"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.6"
       />
@@ -486,13 +486,13 @@ export function VideoIcon({ size = 16, className = "" }: IconProps) {
         width="12.6"
         height="11.6"
         rx="2.6"
-        fill="#f3ebff"
+        fill="var(--icon-tint-lav)"
         stroke="currentColor"
         strokeWidth="1.6"
       />
       <path
         d="m15.8 10.3 4.8-2.6v8.6l-4.8-2.6v-3.4Z"
-        fill="#ffd2e6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinejoin="round"
@@ -515,7 +515,7 @@ export function SmileIcon({ size = 16, className = "" }: IconProps) {
         cx="12"
         cy="12"
         r="8.5"
-        fill="#fff4d6"
+        fill="var(--icon-tint-warm)"
         stroke="currentColor"
         strokeWidth="1.6"
       />
@@ -543,7 +543,7 @@ export function PhoneIcon({ size = 16, className = "" }: IconProps) {
     >
       <path
         d="M6.4 4.2h3.1l1.4 3.8-1.9 1.6a12.5 12.5 0 0 0 5.4 5.4l1.6-1.9 3.8 1.4v3.1a1.8 1.8 0 0 1-1.9 1.8C10.5 19.1 4.9 13.5 4.6 6.1a1.8 1.8 0 0 1 1.8-1.9Z"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinejoin="round"
@@ -586,7 +586,7 @@ export function MicIcon({ size = 16, className = "" }: IconProps) {
         width="6"
         height="10.5"
         rx="3"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.6"
       />
@@ -657,7 +657,7 @@ export function ScreenShareIcon({ size = 16, className = "" }: IconProps) {
         width="17.6"
         height="12.2"
         rx="2.4"
-        fill="#f3ebff"
+        fill="var(--icon-tint-lav)"
         stroke="currentColor"
         strokeWidth="1.6"
       />
@@ -724,9 +724,9 @@ export function ShareIcon({ size = 15, className = "" }: IconProps) {
       className={`mimi-svg ${className}`}
       aria-hidden="true"
     >
-      <circle cx="18" cy="5.5" r="2.7" fill="#ffeef6" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="6" cy="12" r="2.7" fill="#ffeef6" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="18" cy="18.5" r="2.7" fill="#ffeef6" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="18" cy="5.5" r="2.7" fill="var(--icon-tint)" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="6" cy="12" r="2.7" fill="var(--icon-tint)" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="18" cy="18.5" r="2.7" fill="var(--icon-tint)" stroke="currentColor" strokeWidth="1.7" />
       <path
         d="M8.5 10.7 15.4 6.8M8.5 13.3l6.9 3.9"
         stroke="currentColor"
@@ -795,7 +795,7 @@ export function CompactLayoutIcon({ size = 16, className = "" }: IconProps) {
         width="17.6"
         height="15.6"
         rx="4"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.65"
       />
@@ -821,7 +821,7 @@ export function BoltIcon({ size = 16, className = "" }: IconProps) {
     >
       <path
         d="M13.3 2.8 5.2 13.4h5.6L9.9 21.2l8.9-10.8h-5.6l.1-7.6Z"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.7"
         strokeLinecap="round"
@@ -843,7 +843,7 @@ export function FlipCameraIcon({ size = 16, className = "" }: IconProps) {
     >
       <path
         d="M4.5 8.5a2 2 0 0 1 2-2h2l1.2-1.7h4.6l1.2 1.7h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-8Z"
-        fill="#ffeef6"
+        fill="var(--icon-tint)"
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinejoin="round"
@@ -861,6 +861,109 @@ export function FlipCameraIcon({ size = 16, className = "" }: IconProps) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+export function LogoutIcon({ size = 16, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M10 4.5H6.5A2 2 0 0 0 4.5 6.5v11a2 2 0 0 0 2 2H10M14.5 8l4.5 4-4.5 4M9.5 12H19"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function PollIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="3.5"
+        y="4.5"
+        width="17"
+        height="15"
+        rx="3.2"
+        fill="var(--icon-tint)"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M7.5 14.5v-3M12 14.5v-6M16.5 14.5v-4.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function WelcomeBowCrest({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      width="86"
+      height="66"
+      viewBox="0 0 96 72"
+      fill="none"
+      className={`welcome-crest-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M14 20l1.6 4.4 4.4 1.6-4.4 1.6L14 32l-1.6-4.4L8 26l4.4-1.6L14 20Z"
+        fill="var(--crest-gold, #ffe59e)"
+      />
+      <circle cx="79" cy="18" r="2.8" fill="var(--pink)" opacity="0.7" />
+      <circle cx="84" cy="27" r="1.8" fill="var(--crest-lav, #c8b6ff)" />
+      <path
+        d="M44 38 30 60c2.2 2.4 6.2 2.6 8.8.4L48 45l9.2 15.4c2.6 2.2 6.6 2 8.8-.4L52 38"
+        fill="var(--crest-ribbon-tail, #ffc6de)"
+        stroke="var(--pink-dark)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M47 34C39 22.5 23 15.5 18 22.5c-4.6 6.4 1.4 18.8 14.8 19.8 6.4.5 11.2-3 14.2-8.3Zm2 0c8-11.5 24-18.5 29-11.5 4.6 6.4-1.4 18.8-14.8 19.8-6.4.5-11.2-3-14.2-8.3Z"
+        fill="var(--crest-ribbon, #ffd8e8)"
+        stroke="var(--pink-dark)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M25 27.5c4.5 1.8 9.2 3.2 14.5 4.2M71 27.5c-4.5 1.8-9.2 3.2-14.5 4.2"
+        stroke="var(--pink-dark)"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        opacity="0.55"
+      />
+      <rect
+        x="41.5"
+        y="28"
+        width="13"
+        height="13"
+        rx="6.5"
+        fill="var(--pink)"
+        stroke="var(--pink-dark)"
+        strokeWidth="2"
+      />
+      <circle cx="48" cy="34.5" r="2.6" fill="#fff7fb" opacity="0.75" />
     </svg>
   );
 }
