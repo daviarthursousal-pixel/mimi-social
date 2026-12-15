@@ -502,7 +502,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
-        <div className="lace-trim" aria-hidden="true" />
+        <div className="lace-trim-wrap" aria-hidden="true">
+          <div className="lace-trim" />
+        </div>
       </div>
 
       <div className="layout">

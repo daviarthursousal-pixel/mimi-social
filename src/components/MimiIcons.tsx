@@ -17,18 +17,18 @@ export function RibbonBowIcon({ size = 18, className = "" }: IconProps) {
     >
       <path
         d="M12 12C9.4 9.1 5.6 7.4 4.1 8.8c-1.4 1.3-.3 4.8 3.2 5.4 1.8.3 3.4-.7 4.7-2.2Zm0 0c2.6-2.9 6.4-4.6 7.9-3.2 1.4 1.3.3 4.8-3.2 5.4-1.8.3-3.4-.7-4.7-2.2Z"
-        fill="#ffd2e6"
-        stroke="#df6396"
+        fill="var(--crest-ribbon, #ffd8e8)"
+        stroke="var(--pink-dark)"
         strokeWidth="1.7"
         strokeLinejoin="round"
       />
       <path
         d="M11 13.3 8.4 19.2M13 13.3l2.6 5.9"
-        stroke="#df6396"
+        stroke="var(--pink-dark)"
         strokeWidth="1.7"
         strokeLinecap="round"
       />
-      <circle cx="12" cy="12" r="2.1" fill="#f38db7" stroke="#df6396" strokeWidth="1.4" />
+      <circle cx="12" cy="12" r="2.1" fill="var(--pink)" stroke="var(--pink-dark)" strokeWidth="1.4" />
     </svg>
   );
 }
@@ -43,12 +43,12 @@ export function FlowerIcon({ size = 16, className = "" }: IconProps) {
       className={`mimi-svg ${className}`}
       aria-hidden="true"
     >
-      <circle cx="12" cy="6.2" r="3.2" fill="#ffc9e0" stroke="#e46e9f" strokeWidth="1.4" />
-      <circle cx="17.5" cy="10.2" r="3.2" fill="#ffd9ea" stroke="#e46e9f" strokeWidth="1.4" />
-      <circle cx="15.4" cy="16.6" r="3.2" fill="#ffc9e0" stroke="#e46e9f" strokeWidth="1.4" />
-      <circle cx="8.6" cy="16.6" r="3.2" fill="#ffd9ea" stroke="#e46e9f" strokeWidth="1.4" />
-      <circle cx="6.5" cy="10.2" r="3.2" fill="#ffc9e0" stroke="#e46e9f" strokeWidth="1.4" />
-      <circle cx="12" cy="12" r="2.7" fill="#ffe79e" stroke="#df6396" strokeWidth="1.3" />
+      <circle cx="12" cy="6.2" r="3.2" fill="var(--crest-ribbon, #ffd8e8)" stroke="var(--pink-dark)" strokeWidth="1.4" />
+      <circle cx="17.5" cy="10.2" r="3.2" fill="var(--crest-ribbon-tail, #ffc6de)" stroke="var(--pink-dark)" strokeWidth="1.4" />
+      <circle cx="15.4" cy="16.6" r="3.2" fill="var(--crest-ribbon, #ffd8e8)" stroke="var(--pink-dark)" strokeWidth="1.4" />
+      <circle cx="8.6" cy="16.6" r="3.2" fill="var(--crest-ribbon-tail, #ffc6de)" stroke="var(--pink-dark)" strokeWidth="1.4" />
+      <circle cx="6.5" cy="10.2" r="3.2" fill="var(--crest-ribbon, #ffd8e8)" stroke="var(--pink-dark)" strokeWidth="1.4" />
+      <circle cx="12" cy="12" r="2.7" fill="var(--crest-gold, #ffe59e)" stroke="var(--pink-dark)" strokeWidth="1.3" />
     </svg>
   );
 }
@@ -65,12 +65,12 @@ export function SparkleIcon({ size = 16, className = "" }: IconProps) {
     >
       <path
         d="M12 2.5 14.3 9.7 21.5 12l-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3L12 2.5Z"
-        fill="#ffe8a3"
-        stroke="#df6396"
+        fill="var(--crest-gold, #ffe59e)"
+        stroke="var(--pink-dark)"
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
-      <circle cx="18.5" cy="5.5" r="1.3" fill="#f38db7" />
+      <circle cx="18.5" cy="5.5" r="1.3" fill="var(--pink)" />
     </svg>
   );
 }
@@ -121,8 +121,8 @@ export function CloudIcon({ size = 16, className = "" }: IconProps) {
     >
       <path
         d="M7.2 18.2h10.1a4 4 0 0 0 .6-7.95A5.4 5.4 0 0 0 7.4 8.9a4.4 4.4 0 0 0-.2 9.3Z"
-        fill="#f3ebff"
-        stroke="#b89ae8"
+        fill="var(--icon-tint-lav)"
+        stroke="var(--pink)"
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
@@ -401,10 +401,10 @@ export function PaletteIcon({ size = 17, className = "" }: IconProps) {
         stroke="currentColor"
         strokeWidth="1.6"
       />
-      <circle cx="8.4" cy="10.2" r="1.1" fill="#f38db7" />
-      <circle cx="11.8" cy="7.9" r="1.1" fill="#a78bfa" />
-      <circle cx="15.4" cy="10" r="1.1" fill="#6ee7b7" />
-      <circle cx="8.8" cy="14" r="1.1" fill="#fcd34d" />
+      <circle cx="8.4" cy="10.2" r="1.1" fill="var(--pink)" />
+      <circle cx="11.8" cy="7.9" r="1.1" fill="var(--crest-lav, #a78bfa)" />
+      <circle cx="15.4" cy="10" r="1.1" fill="var(--pink-dark)" />
+      <circle cx="8.8" cy="14" r="1.1" fill="var(--crest-gold, #fcd34d)" />
     </svg>
   );
 }
@@ -424,7 +424,7 @@ export function CompassIcon({ size = 17, className = "" }: IconProps) {
         cy="12"
         r="8.5"
         fill="var(--icon-tint-lav)"
-        stroke="var(--lav-stroke, #9f7aea)"
+        stroke="var(--pink)"
         strokeWidth="1.6"
       />
       <path
@@ -458,7 +458,7 @@ export function ImageIcon({ size = 16, className = "" }: IconProps) {
         stroke="currentColor"
         strokeWidth="1.6"
       />
-      <circle cx="8.8" cy="9.5" r="1.5" fill="#f38db7" />
+      <circle cx="8.8" cy="9.5" r="1.5" fill="var(--pink)" />
       <path
         d="m5 17 4.7-4.5 3.3 3.1 2.5-2.3 3.5 3.7"
         stroke="currentColor"

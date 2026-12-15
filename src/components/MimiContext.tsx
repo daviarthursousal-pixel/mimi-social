@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import { createClient, hasSupabaseEnv } from "@/lib/supabase/client";
 import { textMentionsHandle } from "@/lib/format";
+import { buildDynamicPaletteVars } from "@/lib/theme-palette";
 import type { DraftView, PostView, Profile } from "@/types/database";
 import { AuthModal, OnboardingModal } from "@/components/AuthModal";
 import { CallProvider } from "@/components/CallContext";
@@ -239,7 +240,7 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  // Apply theme, compactMode, pattern & gradient CSS variables to root document
+  // Apply theme, compactMode, pattern, gradient & dynamic color palette CSS variables
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
@@ -250,6 +251,10 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty("--bg-grad-2", gradient.grad2);
     root.style.setProperty("--bg-grad-3", gradient.grad3);
     root.style.setProperty("--bg-angle", `${gradient.angle}deg`);
+    const paletteVars = buildDynamicPaletteVars(gradient, theme);
+    for (const [key, value] of Object.entries(paletteVars)) {
+      root.style.setProperty(key, value);
+    }
     if (typeof window !== "undefined") {
       window.MimiAndroid?.setTheme?.(theme);
     }
