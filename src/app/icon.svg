@@ -1,36 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
     <linearGradient id="bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFE9F4" />
-      <stop offset="100%" stop-color="#F7C7DF" />
+      <stop offset="0%" stop-color="#FFF0F6" />
+      <stop offset="100%" stop-color="#FFD4E7" />
     </linearGradient>
-    <linearGradient id="bow" x1="34" y1="8" x2="54" y2="24" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF9CC7" />
-      <stop offset="100%" stop-color="#DF6396" />
+    <linearGradient id="bowFill" x1="12" y1="14" x2="52" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD6E8" />
+      <stop offset="100%" stop-color="#FF9CC7" />
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#bg)" stroke="#DF6396" stroke-width="2.5" />
-  <!-- Left ear -->
-  <ellipse cx="22.5" cy="18.5" rx="6" ry="12.5" transform="rotate(-12 22.5 18.5)" fill="#FFF9FC" stroke="#6E445A" stroke-width="2.4" />
-  <ellipse cx="22.5" cy="19.5" rx="3.1" ry="7.8" transform="rotate(-12 22.5 19.5)" fill="#FFBBD8" />
-  <!-- Right ear -->
-  <ellipse cx="41.5" cy="18.5" rx="6" ry="12.5" transform="rotate(10 41.5 18.5)" fill="#FFF9FC" stroke="#6E445A" stroke-width="2.4" />
-  <ellipse cx="41.5" cy="19.5" rx="3.1" ry="7.8" transform="rotate(10 41.5 19.5)" fill="#FFBBD8" />
-  <!-- Head -->
-  <ellipse cx="32" cy="39.5" rx="18.5" ry="16.5" fill="#FFF9FC" stroke="#6E445A" stroke-width="2.5" />
-  <!-- Bow on right ear (matching sketch) -->
-  <g transform="translate(45, 16) rotate(14)">
-    <path d="M0 0 C-5 -5.5 -10.5 -4 -10 1 C-9.5 5 -3.5 4.5 0 0 Z" fill="url(#bow)" stroke="#6E445A" stroke-width="2" stroke-linejoin="round" />
-    <path d="M0 0 C5 -5.5 10.5 -4 10 1 C9.5 5 3.5 4.5 0 0 Z" fill="url(#bow)" stroke="#6E445A" stroke-width="2" stroke-linejoin="round" />
-    <circle cx="0" cy="0.5" r="2.6" fill="#FFE0EE" stroke="#6E445A" stroke-width="1.8" />
-  </g>
-  <!-- Happy closed crescent eyes -->
-  <path d="M20.5 38.5 C22 35.5 25.5 35.5 27 38.5" stroke="#6E445A" stroke-width="2.4" stroke-linecap="round" />
-  <path d="M37 38.5 C38.5 35.5 42 35.5 43.5 38.5" stroke="#6E445A" stroke-width="2.4" stroke-linecap="round" />
-  <!-- Rosy cheeks -->
-  <ellipse cx="19.5" cy="43.5" rx="3.6" ry="2.2" fill="#FFB0D1" opacity="0.75" />
-  <ellipse cx="44.5" cy="43.5" rx="3.6" ry="2.2" fill="#FFB0D1" opacity="0.75" />
-  <!-- Nose + :3 bunny mouth -->
-  <ellipse cx="32" cy="42.2" rx="2.3" ry="1.6" fill="#DF6396" />
-  <path d="M27.8 45.2 C29 47.4 31.6 46.8 32 44.5 C32.4 46.8 35 47.4 36.2 45.2" stroke="#6E445A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#bg)" stroke="#F38DB7" stroke-width="2.5" />
+  <path
+    d="M32 30 C24.5 21.5 14 16.5 9.8 20.5 C5.8 24.4 9 34.8 19.2 36.6 C24.5 37.5 28.8 34.5 32 30 Z"
+    fill="url(#bowFill)"
+    stroke="#DF6396"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M32 30 C39.5 21.5 50 16.5 54.2 20.5 C58.2 24.4 55 34.8 44.8 36.6 C39.5 37.5 35.2 34.5 32 30 Z"
+    fill="url(#bowFill)"
+    stroke="#DF6396"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M29 33.8 L21.5 50.5 M35 33.8 L42.5 50.5"
+    stroke="#DF6396"
+    stroke-width="3.4"
+    stroke-linecap="round"
+  />
+  <circle cx="32" cy="30" r="6" fill="#F38DB7" stroke="#DF6396" stroke-width="2.8" />
 </svg>

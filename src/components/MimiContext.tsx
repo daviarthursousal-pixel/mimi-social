@@ -14,7 +14,6 @@ import { textMentionsHandle } from "@/lib/format";
 import type { DraftView, PostView, Profile } from "@/types/database";
 import { AuthModal, OnboardingModal } from "@/components/AuthModal";
 import { CallProvider } from "@/components/CallContext";
-import { MimiBunnyCompanion } from "@/components/MimiBunnyCompanion";
 
 export type ThemeMode = "light" | "dark";
 
@@ -597,8 +596,6 @@ export function MimiProvider({ children }: { children: React.ReactNode }) {
           />
         </div>
       )}
-
-      <MimiBunnyCompanion />
 
       <div className={`toast ${toastVisible ? "show" : ""}`} role="status">
         {toastMsg}
