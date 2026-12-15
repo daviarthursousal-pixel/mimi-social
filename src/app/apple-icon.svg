@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="12" y1="10" x2="168" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE9F4" />
+      <stop offset="100%" stop-color="#F7C7DF" />
+    </linearGradient>
+    <linearGradient id="bow" x1="100" y1="20" x2="150" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9CC7" />
+      <stop offset="100%" stop-color="#DF6396" />
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" rx="44" fill="url(#bg)" />
+  <ellipse cx="64" cy="52" rx="16" ry="35" transform="rotate(-12 64 52)" fill="#FFF9FC" stroke="#6E445A" stroke-width="6" />
+  <ellipse cx="64" cy="55" rx="8.5" ry="22" transform="rotate(-12 64 55)" fill="#FFBBD8" />
+  <ellipse cx="116" cy="52" rx="16" ry="35" transform="rotate(10 116 52)" fill="#FFF9FC" stroke="#6E445A" stroke-width="6" />
+  <ellipse cx="116" cy="55" rx="8.5" ry="22" transform="rotate(10 116 55)" fill="#FFBBD8" />
+  <ellipse cx="90" cy="111" rx="52" ry="46" fill="#FFF9FC" stroke="#6E445A" stroke-width="6" />
+  <g transform="translate(126, 46) rotate(14)">
+    <path d="M0 0 C-14 -15 -29 -11 -28 3 C-26 14 -10 12 0 0 Z" fill="url(#bow)" stroke="#6E445A" stroke-width="5" stroke-linejoin="round" />
+    <path d="M0 0 C14 -15 29 -11 28 3 C26 14 10 12 0 0 Z" fill="url(#bow)" stroke="#6E445A" stroke-width="5" stroke-linejoin="round" />
+    <circle cx="0" cy="1" r="7" fill="#FFE0EE" stroke="#6E445A" stroke-width="4.5" />
+  </g>
+  <path d="M58 108 C62 99 72 99 76 108" stroke="#6E445A" stroke-width="6" stroke-linecap="round" />
+  <path d="M104 108 C108 99 118 99 122 108" stroke="#6E445A" stroke-width="6" stroke-linecap="round" />
+  <ellipse cx="55" cy="122" rx="10" ry="6" fill="#FFB0D1" opacity="0.75" />
+  <ellipse cx="125" cy="122" rx="10" ry="6" fill="#FFB0D1" opacity="0.75" />
+  <ellipse cx="90" cy="118" rx="6.5" ry="4.5" fill="#DF6396" />
+  <path d="M78 127 C82 133 89 131 90 125 C91 131 98 133 102 127" stroke="#6E445A" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
