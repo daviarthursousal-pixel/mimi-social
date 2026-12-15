@@ -1054,3 +1054,31 @@ export function PillIcon({ size = 15, className = "" }: IconProps) {
     </svg>
   );
 }
+
+export function SyringeIcon({ size = 15, className = "" }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`mimi-svg ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        d="m18.5 3.5 2 2M15.5 6.5l2 2M14.5 5.5l4 4M7.2 12.8l7.3-7.3 4 4-7.3 7.3H7.2v-4Z"
+        fill="var(--icon-tint)"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="m7.2 16.8-3.4 3.4M10.2 9.8l2 2"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}

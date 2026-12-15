@@ -5014,6 +5014,53 @@ a {
   background: #38b473;
 }
 
+.cal-dot.hormone-t {
+  background: #0ea5e9;
+}
+
+.cal-dot.hormone-e {
+  background: #a855f7;
+}
+
+.cal-dot.is-skipped {
+  opacity: 0.4;
+}
+
+.cal-dot.dot-hormone-scheduled {
+  background: transparent;
+  border: 1.5px solid #a855f7;
+}
+
+.cal-dot.dot-hormone-scheduled.hormone-t {
+  border-color: #0ea5e9;
+}
+
+.cal-legend-swatch.swatch-hormone-t {
+  background: #0ea5e9;
+}
+
+.cal-legend-swatch.swatch-hormone-e {
+  background: #a855f7;
+}
+
+.cal-cat-badge.hormone-t {
+  background: rgba(14, 165, 233, 0.16);
+  color: #0369a1;
+}
+
+.cal-cat-badge.hormone-e {
+  background: rgba(168, 85, 247, 0.16);
+  color: #7e22ce;
+}
+
+:root[data-theme="dark"] .cal-cat-badge.hormone-t {
+  color: #7dd3fc;
+}
+
+:root[data-theme="dark"] .cal-cat-badge.hormone-e {
+  color: #d8b4fe;
+}
+
 .cal-legend {
   display: flex;
   flex-wrap: wrap;
@@ -5123,11 +5170,13 @@ a {
 
 .cal-tabs {
   margin-bottom: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 :root[data-compact-mode="1"] .cal-tabs {
   position: static;
   margin-bottom: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .cal-tab-panel {
@@ -5423,5 +5472,10 @@ a {
   .cal-form-grid,
   .cal-two-col-lists {
     grid-template-columns: 1fr;
+  }
+
+  .cal-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: 18px;
   }
 }

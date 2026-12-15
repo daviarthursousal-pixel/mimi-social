@@ -9,6 +9,7 @@ import {
   PillIcon,
   PlusIcon,
   SparkleIcon,
+  SyringeIcon,
 } from "@/components/MimiIcons";
 import {
   addDaysIso,
@@ -29,6 +30,18 @@ import {
   type PillDayStatus,
   type PillPackType,
 } from "@/lib/menstrual-cycle";
+import {
+  evaluateDayHormoneStatus,
+  getNextScheduledHormoneDate,
+  getUpcomingHormoneDates,
+  HORMONE_METHOD_META,
+  HORMONE_TYPE_META,
+  INJECTION_SITES,
+  type HormoneLogEntry,
+  type HormoneLogStatus,
+  type HormoneMethod,
+  type HormoneType,
+} from "@/lib/hormone-tracking";
 import {
   createDefaultCalendarData,
   EVENT_CATEGORY_META,
@@ -81,7 +94,7 @@ function formatLongDate(iso: string): string {
   }).format(dt);
 }
 
-type WorkbenchTab = "events" | "menstrual" | "holidays";
+type WorkbenchTab = "events" | "menstrual" | "hormones" | "holidays";
 
 export function CalendarView() {
   const { profile, showToast } = useMimi();
@@ -119,9 +132,21 @@ export function CalendarView() {
   const [backfillEnd, setBackfillEnd] = useState("");
   const [backfillFlow, setBackfillFlow] = useState<FlowLevel>("medium");
 
+  // Hormone (Testosterone / Estrogen) quick log form state
+  const [logHormoneType, setLogHormoneType] =
+    useState<HormoneType>("estrogen");
+  const [logHormoneMethod, setLogHormoneMethod] =
+    useState<HormoneMethod>("pill");
+  const [logHormoneDose, setLogHormoneDose] = useState("");
+  const [logHormoneSite, setLogHormoneSite] = useState(INJECTION_SITES[0]);
+  const [logHormoneNotes, setLogHormoneNotes] = useState("");
+
   useEffect(() => {
     const loaded = loadUserCalendarData(userId);
     setData(loaded);
+    setLogHormoneType(loaded.hormoneConfig.hormoneType);
+    setLogHormoneMethod(loaded.hormoneConfig.method);
+    setLogHormoneDose(loaded.hormoneConfig.doseAmount);
     setHydrated(true);
   }, [userId]);
 
@@ -221,6 +246,33 @@ export function CalendarView() {
       ),
     [todayIso, data.periods, data.menstrualConfig, data.pillLogs]
   );
+
+  const selectedHormoneStatus = useMemo(
+    () =>
+      evaluateDayHormoneStatus(
+        selectedDate,
+        data.hormoneLogs,
+        data.hormoneConfig
+      ),
+    [selectedDate, data.hormoneLogs, data.hormoneConfig]
+  );
+
+  const nextHormoneDate = useMemo(
+    () => getNextScheduledHormoneDate(data.hormoneConfig, todayIso),
+    [data.hormoneConfig, todayIso]
+  );
+
+  const upcomingHormoneDates = useMemo(
+    () => getUpcomingHormoneDates(data.hormoneConfig, todayIso, 6),
+    [data.hormoneConfig, todayIso]
+  );
+
+  const lastInjectionSite = useMemo(() => {
+    const sorted = [...data.hormoneLogs]
+      .filter((l) => l.method === "injection" && l.site && l.status === "taken")
+      .sort((a, b) => b.date.localeCompare(a.date));
+    return sorted[0]?.site ?? null;
+  }, [data.hormoneLogs]);
 
   const nextHolidayFromToday = useMemo(() => {
     const list = [
@@ -475,6 +527,51 @@ export function CalendarView() {
     }));
   }
 
+  function handleLogHormoneDose(status: HormoneLogStatus) {
+    const entry: HormoneLogEntry = {
+      id: `th-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date: selectedDate,
+      hormoneType: logHormoneType,
+      method: logHormoneMethod,
+      dose: logHormoneDose.trim() || undefined,
+      site: logHormoneMethod === "injection" ? logHormoneSite : undefined,
+      status,
+      notes: logHormoneNotes.trim() || undefined,
+    };
+
+    updateCalendarData((prev) => ({
+      ...prev,
+      hormoneConfig: prev.hormoneConfig.scheduleStartDate
+        ? { ...prev.hormoneConfig, enabled: true }
+        : {
+            ...prev.hormoneConfig,
+            enabled: true,
+            hormoneType: logHormoneType,
+            method: logHormoneMethod,
+            doseAmount: logHormoneDose.trim() || prev.hormoneConfig.doseAmount,
+          },
+      hormoneLogs: [...prev.hormoneLogs, entry].sort((a, b) =>
+        b.date.localeCompare(a.date)
+      ),
+    }));
+
+    setLogHormoneNotes("");
+    const hLabel = HORMONE_TYPE_META[logHormoneType].label;
+    showToast(
+      status === "taken"
+        ? `${hLabel} registrada em ${formatBrDate(selectedDate)}!`
+        : `Dose de ${hLabel} marcada como pulada.`
+    );
+  }
+
+  function handleDeleteHormoneLog(id: string) {
+    updateCalendarData((prev) => ({
+      ...prev,
+      hormoneLogs: prev.hormoneLogs.filter((l) => l.id !== id),
+    }));
+    showToast("Registro de dose removido.");
+  }
+
   const yearOptions = useMemo(() => {
     const arr: number[] = [];
     for (let y = MIN_YEAR; y <= MAX_YEAR; y++) arr.push(y);
@@ -510,8 +607,9 @@ export function CalendarView() {
               <CalendarIcon size={22} /> Calendário do mimi
             </h1>
             <p>
-              Datas especiais até 2050, feriados do Brasil, aniversários e
-              monitoramento menstrual e de pílulas em um só lugar.
+              Datas especiais até 2050, feriados do Brasil, aniversários,
+              monitoramento menstrual e de pílulas e controle de hormonização
+              (testosterona e estrogênio) em um só lugar.
             </p>
             <div className="cal-summary-pills">
               {nextHolidayFromToday && (
@@ -566,6 +664,22 @@ export function CalendarView() {
                               ? `Dia ${todayCycleStatus.pillDayInPack}`
                               : "Pendente"}
                     </strong>
+                  </span>
+                </button>
+              )}
+              {data.hormoneConfig.enabled && nextHormoneDate && (
+                <button
+                  type="button"
+                  className="cal-summary-pill"
+                  onClick={() => {
+                    jumpToDate(nextHormoneDate);
+                    setActiveTab("hormones");
+                  }}
+                >
+                  <SyringeIcon size={13} />
+                  <span>
+                    Próx. {HORMONE_TYPE_META[data.hormoneConfig.hormoneType].label}:{" "}
+                    <strong>{formatBrDate(nextHormoneDate)}</strong>
                   </span>
                 </button>
               )}
@@ -683,6 +797,22 @@ export function CalendarView() {
           >
             Pílulas
           </button>
+          <button
+            type="button"
+            className={`pattern-chip ${data.hormoneConfig.enabled ? "active" : ""}`}
+            aria-pressed={data.hormoneConfig.enabled}
+            onClick={() =>
+              updateCalendarData((prev) => ({
+                ...prev,
+                hormoneConfig: {
+                  ...prev.hormoneConfig,
+                  enabled: !prev.hormoneConfig.enabled,
+                },
+              }))
+            }
+          >
+            Hormonização (T/E)
+          </button>
         </div>
 
         <div className="cal-weekdays" aria-hidden="true">
@@ -713,6 +843,13 @@ export function CalendarView() {
                   data.pillLogs
                 )
               : null;
+            const hormone = hydrated
+              ? evaluateDayHormoneStatus(
+                  iso,
+                  data.hormoneLogs,
+                  data.hormoneConfig
+                )
+              : null;
 
             const hasNationalHoliday = dayHolidays.some(
               (h) => h.kind === "national"
@@ -734,6 +871,20 @@ export function CalendarView() {
             if (cycle?.pillStatus === "taken") tooltipParts.push("Pílula tomada");
             else if (cycle?.pillStatus === "missed") tooltipParts.push("Pílula esquecida");
             else if (cycle?.pillStatus === "pause") tooltipParts.push("Pausa da pílula");
+            if (data.hormoneConfig.enabled && hormone) {
+              hormone.logs.forEach((l) => {
+                const hName = HORMONE_TYPE_META[l.hormoneType].label;
+                const mName = HORMONE_METHOD_META[l.method].label;
+                tooltipParts.push(
+                  `${hName} (${mName}) — ${l.status === "taken" ? "Registrada" : "Pulada"}`
+                );
+              });
+              if (hormone.logs.length === 0 && hormone.isScheduledDose) {
+                tooltipParts.push(
+                  `Dose prevista: ${HORMONE_TYPE_META[data.hormoneConfig.hormoneType].label}`
+                );
+              }
+            }
 
             return (
               <button
@@ -777,6 +928,25 @@ export function CalendarView() {
                   {cycle?.isOvulationDay && (
                     <span className="cal-dot dot-ovulation" />
                   )}
+                  {data.hormoneConfig.enabled &&
+                    hormone?.logs.slice(0, 2).map((l) => (
+                      <span
+                        key={l.id}
+                        className={`cal-dot ${HORMONE_TYPE_META[l.hormoneType].cssClass} ${
+                          l.status === "skipped" ? "is-skipped" : ""
+                        }`}
+                      />
+                    ))}
+                  {data.hormoneConfig.enabled &&
+                    hormone &&
+                    hormone.logs.length === 0 &&
+                    hormone.isScheduledDose && (
+                      <span
+                        className={`cal-dot dot-hormone-scheduled ${
+                          HORMONE_TYPE_META[data.hormoneConfig.hormoneType].cssClass
+                        }`}
+                      />
+                    )}
                 </div>
               </button>
             );
@@ -801,6 +971,12 @@ export function CalendarView() {
           </span>
           <span className="cal-legend-item">
             <i className="cal-legend-swatch swatch-pill" /> Pílula
+          </span>
+          <span className="cal-legend-item">
+            <i className="cal-legend-swatch swatch-hormone-t" /> Testosterona
+          </span>
+          <span className="cal-legend-item">
+            <i className="cal-legend-swatch swatch-hormone-e" /> Estrogênio
           </span>
         </div>
       </section>
@@ -832,6 +1008,13 @@ export function CalendarView() {
               }}
             >
               <FlowerIcon size={14} /> Acabou neste dia
+            </button>
+            <button
+              type="button"
+              className="soft-btn inline-icon-text"
+              onClick={() => setActiveTab("hormones")}
+            >
+              <SyringeIcon size={14} /> Dose TH
             </button>
           </div>
         </div>
@@ -873,6 +1056,15 @@ export function CalendarView() {
             onClick={() => setActiveTab("menstrual")}
           >
             Menstruação & Pílula
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "hormones"}
+            className={`feed-tab ${activeTab === "hormones" ? "active" : ""}`}
+            onClick={() => setActiveTab("hormones")}
+          >
+            Hormonização
           </button>
           <button
             type="button"
@@ -1523,6 +1715,398 @@ export function CalendarView() {
                   <p className="cal-empty-copy">
                     Assim que você registrar ao menos 1 período, as previsões
                     futuras aparecerão aqui e no calendário até 2050.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "hormones" && (
+          <div className="cal-tab-panel">
+            <div className="cal-panel-section">
+              <div className="cal-section-head-row">
+                <h3 className="inline-icon-text">
+                  <SyringeIcon size={16} /> Registrar hormonização em{" "}
+                  {formatBrDate(selectedDate)}
+                </h3>
+                {lastInjectionSite && (
+                  <span className="cal-pack-badge">
+                    Última aplicação: {lastInjectionSite}
+                  </span>
+                )}
+              </div>
+
+              {selectedHormoneStatus.logs.length > 0 && (
+                <div className="cal-list">
+                  {selectedHormoneStatus.logs.map((entry) => (
+                    <div key={entry.id} className="cal-item-row">
+                      <div className="cal-item-main">
+                        <span
+                          className={`cal-cat-badge ${HORMONE_TYPE_META[entry.hormoneType].cssClass}`}
+                        >
+                          {HORMONE_TYPE_META[entry.hormoneType].label}
+                        </span>
+                        <strong>{HORMONE_METHOD_META[entry.method].label}</strong>
+                        {entry.dose && (
+                          <span className="cal-item-meta">{entry.dose}</span>
+                        )}
+                        {entry.site && (
+                          <span className="cal-item-meta">· {entry.site}</span>
+                        )}
+                        <span className="cal-item-meta">
+                          · {entry.status === "taken" ? "Aplicada / Tomada" : "Pulada"}
+                        </span>
+                        {entry.notes && (
+                          <p className="cal-item-notes">{entry.notes}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="comment-delete"
+                        onClick={() => handleDeleteHormoneLog(entry.id)}
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {selectedHormoneStatus.isScheduledDose &&
+                selectedHormoneStatus.logs.length === 0 && (
+                  <div className="cal-info-banner">
+                    Dose prevista para hoje na sua rotina de{" "}
+                    <strong>
+                      {HORMONE_TYPE_META[data.hormoneConfig.hormoneType].label}
+                    </strong>{" "}
+                    ({HORMONE_METHOD_META[data.hormoneConfig.method].label}).
+                  </div>
+                )}
+
+              <div className="cal-form-box">
+                <div className="cal-symptoms-wrap">
+                  <span className="cal-field-label">Hormônio</span>
+                  <div className="cal-chip-row">
+                    {(["testosterone", "estrogen"] as HormoneType[]).map((ht) => (
+                      <button
+                        key={ht}
+                        type="button"
+                        className={`pattern-chip ${logHormoneType === ht ? "active" : ""}`}
+                        aria-pressed={logHormoneType === ht}
+                        onClick={() => setLogHormoneType(ht)}
+                      >
+                        {HORMONE_TYPE_META[ht].label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="cal-symptoms-wrap">
+                  <span className="cal-field-label">Forma de uso</span>
+                  <div className="cal-chip-row">
+                    {(
+                      ["pill", "injection", "gel", "patch"] as HormoneMethod[]
+                    ).map((hm) => (
+                      <button
+                        key={hm}
+                        type="button"
+                        className={`pattern-chip ${logHormoneMethod === hm ? "active" : ""}`}
+                        aria-pressed={logHormoneMethod === hm}
+                        onClick={() => setLogHormoneMethod(hm)}
+                      >
+                        {HORMONE_METHOD_META[hm].label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="cal-form-grid">
+                  <label className="cal-field">
+                    <span>Dosagem (opcional)</span>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={logHormoneDose}
+                      onChange={(e) => setLogHormoneDose(e.target.value)}
+                      placeholder={
+                        logHormoneType === "testosterone"
+                          ? "Ex: 200 mg / 1 mL"
+                          : "Ex: 2 mg ou 1 ampola"
+                      }
+                    />
+                  </label>
+
+                  {logHormoneMethod === "injection" && (
+                    <label className="cal-field">
+                      <span>Local da aplicação</span>
+                      <select
+                        value={logHormoneSite}
+                        onChange={(e) => setLogHormoneSite(e.target.value)}
+                      >
+                        {INJECTION_SITES.map((site) => (
+                          <option key={site} value={site}>
+                            {site}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+
+                  <label className="cal-field">
+                    <span>Observações (opcional)</span>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={logHormoneNotes}
+                      onChange={(e) => setLogHormoneNotes(e.target.value)}
+                      placeholder="Como você se sentiu, exame, lote..."
+                    />
+                  </label>
+                </div>
+
+                <div className="cal-cycle-actions">
+                  <button
+                    type="button"
+                    className="primary-btn inline-icon-text"
+                    onClick={() => handleLogHormoneDose("taken")}
+                  >
+                    <PlusIcon size={15} /> Registrar aplicada / tomada
+                  </button>
+                  <button
+                    type="button"
+                    className="soft-btn"
+                    onClick={() => handleLogHormoneDose("skipped")}
+                  >
+                    Marcar como pulada
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="cal-panel-section cal-pill-box">
+              <h3>Rotina e previsão automática até 2050</h3>
+              <div className="cal-symptoms-wrap">
+                <span className="cal-field-label">Frequência rápida</span>
+                <div className="cal-chip-row">
+                  {[
+                    { days: 1, label: "Diária (1 dia)" },
+                    { days: 7, label: "Semanal (7d)" },
+                    { days: 14, label: "Quinzenal (14d)" },
+                    { days: 21, label: "21 dias" },
+                    { days: 90, label: "Trimestral (90d)" },
+                  ].map((freq) => (
+                    <button
+                      key={freq.days}
+                      type="button"
+                      className={`pattern-chip ${
+                        data.hormoneConfig.intervalDays === freq.days
+                          ? "active"
+                          : ""
+                      }`}
+                      onClick={() =>
+                        updateCalendarData((prev) => ({
+                          ...prev,
+                          hormoneConfig: {
+                            ...prev.hormoneConfig,
+                            intervalDays: freq.days,
+                          },
+                        }))
+                      }
+                    >
+                      {freq.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="cal-form-grid">
+                <label className="cal-field">
+                  <span>Medicamento / Fórmula (opcional)</span>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={data.hormoneConfig.medicationLabel}
+                    onChange={(e) =>
+                      updateCalendarData((prev) => ({
+                        ...prev,
+                        hormoneConfig: {
+                          ...prev.hormoneConfig,
+                          medicationLabel: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="Ex: Cipionato, Valerato, Perlutan, Nebido..."
+                  />
+                </label>
+
+                <label className="cal-field">
+                  <span>Intervalo personalizado (dias)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={180}
+                    value={data.hormoneConfig.intervalDays}
+                    onChange={(e) =>
+                      updateCalendarData((prev) => ({
+                        ...prev,
+                        hormoneConfig: {
+                          ...prev.hormoneConfig,
+                          intervalDays: Math.min(
+                            180,
+                            Math.max(1, Number(e.target.value) || 1)
+                          ),
+                        },
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="cal-field">
+                  <span>Horário do lembrete</span>
+                  <input
+                    type="time"
+                    value={data.hormoneConfig.reminderTime}
+                    onChange={(e) =>
+                      updateCalendarData((prev) => ({
+                        ...prev,
+                        hormoneConfig: {
+                          ...prev.hormoneConfig,
+                          reminderTime: e.target.value,
+                        },
+                      }))
+                    }
+                  />
+                </label>
+
+                <div className="cal-field cal-field-action">
+                  <span>Início da rotina de doses</span>
+                  <div className="cal-chip-row">
+                    <button
+                      type="button"
+                      className="soft-btn"
+                      onClick={() => {
+                        updateCalendarData((prev) => ({
+                          ...prev,
+                          hormoneConfig: {
+                            ...prev.hormoneConfig,
+                            enabled: true,
+                            hormoneType: logHormoneType,
+                            method: logHormoneMethod,
+                            doseAmount:
+                              logHormoneDose.trim() ||
+                              prev.hormoneConfig.doseAmount,
+                            scheduleStartDate: selectedDate,
+                          },
+                        }));
+                        showToast(
+                          `Rotina de ${HORMONE_TYPE_META[logHormoneType].label} iniciada em ${formatBrDate(selectedDate)}`
+                        );
+                      }}
+                    >
+                      Iniciar em {formatBrDate(selectedDate)}
+                    </button>
+                    {data.hormoneConfig.scheduleStartDate && (
+                      <button
+                        type="button"
+                        className="comment-delete"
+                        onClick={() => {
+                          updateCalendarData((prev) => ({
+                            ...prev,
+                            hormoneConfig: {
+                              ...prev.hormoneConfig,
+                              scheduleStartDate: null,
+                            },
+                          }));
+                          showToast("Rotina de doses limpa.");
+                        }}
+                      >
+                        Limpar rotina
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="cal-two-col-lists">
+              <div className="cal-panel-section">
+                <h3>Histórico de doses</h3>
+                {data.hormoneLogs.length > 0 ? (
+                  <div className="cal-list">
+                    {[...data.hormoneLogs]
+                      .sort((a, b) => b.date.localeCompare(a.date))
+                      .slice(0, 12)
+                      .map((l) => (
+                        <div key={l.id} className="cal-item-row">
+                          <button
+                            type="button"
+                            className="cal-item-link"
+                            onClick={() => jumpToDate(l.date)}
+                          >
+                            <strong>
+                              {formatBrDate(l.date)} ·{" "}
+                              {HORMONE_TYPE_META[l.hormoneType].label}
+                            </strong>
+                            <span>
+                              {HORMONE_METHOD_META[l.method].label}
+                              {l.dose ? ` · ${l.dose}` : ""}
+                              {l.site ? ` · ${l.site}` : ""}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="comment-delete"
+                            onClick={() => handleDeleteHormoneLog(l.id)}
+                          >
+                            Remover
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                ) : (
+                  <p className="cal-empty-copy">
+                    Nenhuma dose registrada ainda. Escolha Testosterona ou
+                    Estrogênio acima para começar.
+                  </p>
+                )}
+              </div>
+
+              <div className="cal-panel-section">
+                <h3>Próximas doses previstas</h3>
+                {upcomingHormoneDates.length > 0 ? (
+                  <div className="cal-list">
+                    {upcomingHormoneDates.map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        className="cal-item-row cal-item-clickable"
+                        onClick={() => jumpToDate(d)}
+                      >
+                        <div className="cal-item-main">
+                          <span
+                            className={`cal-cat-badge ${
+                              HORMONE_TYPE_META[data.hormoneConfig.hormoneType]
+                                .cssClass
+                            }`}
+                          >
+                            {
+                              HORMONE_TYPE_META[data.hormoneConfig.hormoneType]
+                                .label
+                            }
+                          </span>
+                          <strong>{formatBrDate(d)}</strong>
+                        </div>
+                        <span className="cal-item-meta">
+                          {HORMONE_METHOD_META[data.hormoneConfig.method].label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="cal-empty-copy">
+                    Clique em “Iniciar em …” na rotina para projetar suas
+                    próximas doses no calendário até 2050.
                   </p>
                 )}
               </div>

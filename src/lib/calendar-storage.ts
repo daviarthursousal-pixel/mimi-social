@@ -4,6 +4,11 @@ import {
   type MenstrualPeriod,
   type PillDayStatus,
 } from "@/lib/menstrual-cycle";
+import {
+  DEFAULT_HORMONE_CONFIG,
+  type HormoneConfig,
+  type HormoneLogEntry,
+} from "@/lib/hormone-tracking";
 
 export type CalendarEventCategory =
   | "birthday"
@@ -26,6 +31,8 @@ export interface UserCalendarData {
   periods: MenstrualPeriod[];
   menstrualConfig: MenstrualConfig;
   pillLogs: Record<string, PillDayStatus>;
+  hormoneConfig: HormoneConfig;
+  hormoneLogs: HormoneLogEntry[];
 }
 
 export const EVENT_CATEGORY_META: Record<
@@ -44,6 +51,8 @@ export function createDefaultCalendarData(): UserCalendarData {
     periods: [],
     menstrualConfig: { ...DEFAULT_MENSTRUAL_CONFIG },
     pillLogs: {},
+    hormoneConfig: { ...DEFAULT_HORMONE_CONFIG },
+    hormoneLogs: [],
   };
 }
 
@@ -70,6 +79,13 @@ export function loadUserCalendarData(
         parsed.pillLogs && typeof parsed.pillLogs === "object"
           ? parsed.pillLogs
           : {},
+      hormoneConfig: {
+        ...DEFAULT_HORMONE_CONFIG,
+        ...(parsed.hormoneConfig ?? {}),
+      },
+      hormoneLogs: Array.isArray(parsed.hormoneLogs)
+        ? parsed.hormoneLogs
+        : [],
     };
   } catch {
     return createDefaultCalendarData();
